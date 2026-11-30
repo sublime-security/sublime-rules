@@ -4,134 +4,59 @@ type: "rule"
 severity: "medium"
 source: |
   type.inbound
-  // sent via legitimate GoToWebinar infrastructure
   and sender.email.domain.root_domain == "gotowebinar.com"
-  and (
-    // GoToWebinar campaign header present and organizer is not GoTo
-    (
-      any(filter(flatten(map(headers.hops, .fields)),
-                 strings.ilike(.name, "x-campaignid")
+  // organizer addresses from the header (GoTo stamps it twice) and the footer links (survives when headers are stripped)
+  and any(flatten([
+                    map(filter(flatten(map(headers.hops, .fields)),
+                               .name =~ "x-organizeremail"
+                        ),
+                        .value
+                    ),
+                    flatten(map(body.links,
+                                .href_url.query_params_decoded["organizerEmail"]
+                            )
+                    )
+                  ]
           ),
-          strings.icontains(.value, "g2w")
-      )
-      and any(filter(flatten(map(headers.hops, .fields)),
-                     strings.ilike(.name, "x-organizeremail")
-              ),
-              not regex.icontains(.value,
-                                  '@(?:[a-z0-9-]+\.)?(?:gotowebinar|goto|logmein|gotomeeting)\.com'
+          // not GoTo's own webinars
+          not strings.parse_email(.).domain.root_domain in (
+            "gotowebinar.com",
+            "goto.com",
+            "logmein.com",
+            "gotomeeting.com",
+            "getgo.com"
+          )
+          // the organizer has no relationship with this org
+          and strings.parse_email(.).email not in $recipient_emails
+          and (
+            strings.parse_email(.).domain.root_domain in $free_email_providers
+            or (
+              strings.parse_email(.).domain.root_domain not in $org_domains
+              and strings.parse_email(.).domain.root_domain not in $recipient_domains
+            )
+          )
+          and (
+            (
+              // reply-to on a well-known domain that differs from the organizer
+              any(headers.reply_to,
+                  .email.domain.root_domain in $tranco_10k
+                  and .email.domain.root_domain != strings.parse_email(..).domain.root_domain
               )
-      )
-    )
-    // failsafe - headers missing, require a non-GoTo reply-to
-    or (
-      length(headers.reply_to) > 0
-      and all(headers.reply_to,
-              .email.domain.root_domain not in (
-                "gotowebinar.com",
-                "goto.com",
-                "logmein.com",
-                "gotomeeting.com",
-                "getgo.com"
+              // only when the organizer is freemail or not well-known, since legitimate orgs often use multiple domains
+              and (
+                strings.parse_email(.).domain.root_domain in $free_email_providers
+                or strings.parse_email(.).domain.root_domain not in $tranco_1m
               )
-      )
-    )
-    // failsafe - headers and reply-to missing, organizer from the unsubscribe/report-spam link is not GoTo
-    or any(body.links,
-           .href_url.domain.root_domain == "gotowebinar.com"
-           and strings.ilike(.href_url.path,
-                             "*subscription.tmpl",
-                             "*reportSpam.tmpl"
-           )
-           and any(.href_url.query_params_decoded["organizerEmail"],
-                   not regex.icontains(.,
-                                       '@(?:[a-z0-9-]+\.)?(?:gotowebinar|goto|logmein|gotomeeting)\.com'
+            )
+            // organizer domain is newly registered
+            or network.whois(strings.parse_email(.).domain).days_old < 30
+            // a webinar posing as another meeting service's invite
+            or any([sender.display_name, subject.subject],
+                   regex.icontains(.,
+                                   '\b(?:google meet|(?:microsoft|ms) teams|teams meetings?|webex|zoom meetings?)\b'
                    )
-           )
-    )
-  )
-  
-  // suspicious signals
-  and (
-    // reply-to domain is suspicious (if present)
-    any(headers.reply_to,
-        .email.domain.tld in $suspicious_tlds
-        or .email.domain.root_domain in $free_email_providers
-        or network.whois(.email.domain).days_old < 30
-    )
-  
-    // !!!!!!
-    // reply-to profiles are discouraged here as the actor can control the reply-to address within the WTG service.
-    // !!!!!!
-  
-    // extract organizer email from header if reply-to is missing
-    or any(filter(flatten(map(headers.hops, .fields)),
-                  strings.ilike(.name, "x-organizeremail")
-           ),
-           .value not in $recipient_emails
-           // organizer email has no relationship with this org
-           and (
-             strings.parse_email(.value).domain.root_domain in $free_email_providers
-             or (
-               strings.parse_email(.value).domain.root_domain not in $org_domains
-               and strings.parse_email(.value).domain.root_domain not in $recipient_domains
-             )
-           )
-           and (
-             (
-               // mismatched event organizer and reply-to address (only when a reply-to exists)
-               length(headers.reply_to) > 0
-               and strings.parse_email(.value).domain.root_domain != headers.reply_to[0].email.domain.root_domain
-             )
-             // organizer email tld is suspicious
-             or strings.parse_email(.value).domain.tld in $suspicious_tlds
-             // organizer email sent from freemailer
-             or strings.parse_email(.value).domain.root_domain in $free_email_providers
-             // organizer email is new sender domain
-             or network.whois(strings.parse_email(.value).domain).days_old < 30
-           )
-    )
-    // failsafe - organizer from the unsubscribe/report-spam link if the header is missing
-    or any(body.links,
-           .href_url.domain.root_domain == "gotowebinar.com"
-           and strings.ilike(.href_url.path,
-                             "*subscription.tmpl",
-                             "*reportSpam.tmpl"
-           )
-           and any(.href_url.query_params_decoded["organizerEmail"],
-                   . not in $recipient_emails
-                   // organizer has no relationship with this org
-                   and (
-                     strings.parse_email(.).domain.root_domain in $free_email_providers
-                     or (
-                       strings.parse_email(.).domain.root_domain not in $org_domains
-                       and strings.parse_email(.).domain.root_domain not in $recipient_domains
-                     )
-                   )
-                   and (
-                     (
-                       // mismatched event organizer and reply-to address (only when a reply-to exists)
-                       length(headers.reply_to) > 0
-                       and strings.parse_email(.).domain.root_domain != headers.reply_to[0].email.domain.root_domain
-                     )
-                     // organizer email tld is suspicious
-                     or strings.parse_email(.).domain.tld in $suspicious_tlds
-                     // organizer email sent from freemailer
-                     or strings.parse_email(.).domain.root_domain in $free_email_providers
-                     // organizer email is new sender domain
-                     or network.whois(strings.parse_email(.).domain).days_old < 30
-                   )
-           )
-    )
-  
-    // meeting invite referencing an external meeting service
-    or regex.icontains(sender.display_name,
-                       'google meet|(?:microsoft|ms).*teams|teams.*meeting|webex|zoom'
-    )
-    or any([subject.subject, body.current_thread.text],
-           regex.icontains(.,
-                           'google meet|microsoft teams|(?:teams|webex|zoom).meeting'
-           )
-    )
+            )
+          )
   )
 attack_types:
   - "BEC/Fraud"
