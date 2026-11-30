@@ -4,16 +4,17 @@ type: "rule"
 severity: "medium"
 source: |
   type.inbound
-  and length(filter(attachments, .file_type not in $file_types_images)) == 0
-  and length(filter(attachments, .file_type in $file_types_images)) > 0
+  and length(attachments) > 0
+  and all(attachments, .file_type in $file_types_images)
   and any(attachments,
-          any(file.explode(.),
-              strings.icontains(.scan.ocr.raw, "Secured by Proofpoint Encryption")
-          )
+          //
+          // This rule makes use of a beta feature and is subject to change without notice
+          // using the beta feature in custom rules is not suggested until it has been formally released
+          //
+          strings.icontains(beta.ocr(.).text, "Secured by Proofpoint Encryption")
   )
   and any(html.xpath(body.html, '//a/img').nodes,
-          strings.contains(.raw, "src=\"cid:")
-          or strings.contains(.raw, "src='cid:")
+          strings.contains(.raw, "src=\"cid:", "src='cid:")
   )
 attack_types:
   - "Credential Phishing"
