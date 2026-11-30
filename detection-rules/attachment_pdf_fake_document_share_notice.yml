@@ -1,0 +1,27 @@
+name: "Attachment: PDF with fake document share notice"
+description: "Detects PDF attachments containing a fake document sharing notice that tells the recipient to click a pictured button to access the shared files, along with an embedded link."
+type: "rule"
+severity: "high"
+source: |
+  type.inbound
+  and any(filter(attachments, .file_type == "pdf"),
+          any(file.explode(.), length(.scan.url.urls) > 0)
+          and any(file.explode(.),
+                  any(.scan.strings.strings,
+                      // the button is an image, so the text only names it: click the "<label>" above to access document
+                      regex.icontains(.,
+                                      '\bclick the\s*\p{P}[^\n]{2,40}?\p{P}\s*above to access (?:the )?(?:document|file)s?\b'
+                      )
+                      // fake file share notice headline
+                      or strings.icontains(., "you have received a new document file")
+                  )
+          )
+  )
+attack_types:
+  - "Credential Phishing"
+tactics_and_techniques:
+  - "PDF"
+  - "Social engineering"
+detection_methods:
+  - "Content analysis"
+  - "File analysis"
