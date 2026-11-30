@@ -1,5 +1,5 @@
 name: "Brand impersonation: ING Group"
-description: "Detects inbound emails that reference ING as a standalone word in the subject line combined with indicators of brand impersonation, such as an ING logo detected via computer vision on a message screenshot, the Spanish phrase 'equipo de ING España' in the body text, or ING's signature orange color (rgb(255,102,0)) used as a background or text color in the HTML body. Legitimate emails from verified ING domains (ing.com, ing.nl, psfinteco.pl) that pass DMARC authentication are excluded from this rule."
+description: "Detects inbound emails that reference ING as a standalone word in the subject line combined with indicators of brand impersonation, such as an ING logo detected via computer vision on a message screenshot or ING's signature orange color (rgb(255,102,0)) used as a background or text color in the HTML body. Legitimate emails from verified ING domains (ing.com, ing.nl, psfinteco.pl) that pass DMARC authentication are excluded from this rule."
 type: "rule"
 severity: "high"
 source: |
@@ -7,11 +7,17 @@ source: |
   and regex.contains(subject.base, '\bING\b')
   and (
     any(ml.logo_detect(file.message_screenshot()).brands, .name == 'ING')
-    or strings.contains(body.current_thread.text, 'equipo de ING España')
     // ING’s orange
     or regex.icontains(body.html.raw,
                        'b(?:ackground(?:-color)?|g?color):\s*rgb\(255,\s*102,\s*0\)'
     )
+  )
+  //
+  // This rule makes use of a beta feature and is subject to change without notice
+  // using the beta feature in custom rules is not suggested until it has been formally released
+  //
+  and any(ml.nlu_classifier(beta.ml_translate(body.current_thread.text).text).intents,
+          .name in ('cred_theft', 'callback_scam')
   )
   and not (
     sender.email.domain.root_domain in~ (
@@ -19,13 +25,11 @@ source: |
       'ing.com',
       'ing.nl',
       'ing.be',
-      'ing.lu'
+      'ing.lu',
+      'ing.ro',
+      'ing.es'
     )
     and coalesce(headers.auth_summary.dmarc.pass, false)
-  )
-  // topic negations
-  and not any(ml.nlu_classifier(body.current_thread.text).topics,
-              .name in ("Newsletters and Digests")
   )
 attack_types:
   - "Credential Phishing"
@@ -43,4 +47,4 @@ detection_methods:
 id: "c8b521d2-b170-5175-b482-c8abb9108641"
 og_id: "35587153-e7f9-527d-8e84-4327a9541496"
 testing_pr: 5951
-testing_sha: 807a9064b5641cc0ecf8fbb592a5e9ec9a99a35e
+testing_sha: ad208a67e2a0b057b3e6ef9b21771929afb15d11
