@@ -1,0 +1,35 @@
+name: "Service abuse: Google Drive links in ICS calendar invite"
+description: "Detects inbound emails with ICS calendar attachments where parsed events contain five or more attachments, all pointing to generic Google Drive open links. This pattern indicates abuse of a trusted file-sharing service to mask malicious or unwanted content within calendar invites."
+type: "rule"
+severity: "medium"
+source: |
+   type.inbound
+   and any(attachments,
+           (
+             .file_type == "ics"
+             or .file_extension == "ics"
+             or .content_type in ("application/ics", "text/calendar")
+           )
+           and any(beta.file.parse_ics(.).events,
+                   length(.attachments) >= 5
+                   and all(.attachments,
+                           .content_url.domain.domain == "drive.google.com"
+                           and .content_url.path == "/open"
+                   )
+           )
+   )
+attack_types:
+  - "Spam"
+  - "Credential Phishing"
+  - "Malware/Ransomware"
+tactics_and_techniques:
+  - "ICS Phishing"
+  - "Free file host"
+  - "Social engineering"
+detection_methods:
+  - "File analysis"
+  - "URL analysis"
+id: "a611c3e5-c946-5bae-9512-24f773c92851"
+og_id: "ec14c517-a726-5958-9516-711c5f86820c"
+testing_pr: 5961
+testing_sha: cd7869cf41b4470a3bb4109df5d719d3f53a514a
