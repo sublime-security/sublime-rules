@@ -1,0 +1,35 @@
+name: "PR# 5956 - Fraud: Alright gift card request"
+description: "Detects inbound messages that open with the phrase 'Alright, ' and request gift cards from well-known providers such as eBay, Apple, Steam, or iTunes. The rule leverages NLU classification to confirm a high-confidence BEC intent and verifies the presence of multiple financial entities within the thread text."
+type: "rule"
+severity: "medium"
+source: |
+  type.inbound
+  and strings.starts_with(body.current_thread.text, "Alright, ")
+  and strings.icontains(body.current_thread.text, "gift cards")
+  and (
+    strings.icontains(body.current_thread.text, "ebay")
+    or strings.icontains(body.current_thread.text, "apple")
+    or strings.icontains(body.current_thread.text, "steam")
+    or strings.icontains(body.current_thread.text, "itunes")
+  )
+  and any(ml.nlu_classifier(body.current_thread.text).intents,
+          .name == "bec" and .confidence == "high"
+  )
+  and length(filter(ml.nlu_classifier(body.current_thread.text).entities,
+                    .name == "financial"
+             )
+  ) > 4
+attack_types:
+  - "BEC/Fraud"
+tactics_and_techniques:
+  - "Social engineering"
+detection_methods:
+  - "Natural Language Understanding"
+  - "Content analysis"
+id: "d49185f9-8af0-5027-bf89-775232d40546"
+tags:
+  - created_from_open_prs
+  - rule_status_added
+  - pr_author_keaton-sublime
+references:
+  - https://github.com/sublime-security/sublime-rules/pull/5956
