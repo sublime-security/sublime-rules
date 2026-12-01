@@ -1,0 +1,49 @@
+name: "PR# 5972 - Link: Encrypted archive hosted on Google Drive"
+description: "Flags inbound messages from free email providers or self-addressed senders that include Google Drive links pointing to password-protected or multi-volume archives. Because Drive cannot scan these file types for malicious content, threat actors use them to bypass automated malware detection. Highly trusted sending domains are excluded from this rule unless they fail DMARC authentication."
+type: "rule"
+severity: "medium"
+source: |
+  type.inbound
+  and (
+    sender.email.domain.root_domain in $free_email_providers
+    or (
+      length(recipients.to) == 1
+      and recipients.to[0].email.email == sender.email.email
+    )
+  )
+  and any(filter(body.current_thread.links,
+                 .href_url.domain.domain in (
+                   "drive.google.com",
+                   "drive.usercontent.google.com"
+                 )
+          ),
+          // drive refuses to scan - the file is a password-protected or multi-volume archive
+          strings.icontains(ml.link_analysis(., mode="aggressive").final_dom.raw,
+                            'is encrypted or a multi-volume archive'
+          )
+  )
+  // negate highly trusted sender domains unless they fail DMARC authentication
+  and not (
+    sender.email.domain.root_domain in $high_trust_sender_root_domains
+    and coalesce(headers.auth_summary.dmarc.pass, false)
+  )
+attack_types:
+  - "Malware/Ransomware"
+tactics_and_techniques:
+  - "Encryption"
+  - "Evasion"
+  - "Free file host"
+  - "Free email provider"
+detection_methods:
+  - "URL analysis"
+  - "HTML analysis"
+  - "Content analysis"
+  - "Sender analysis"
+  - "Header analysis"
+id: "4bca1fa2-1750-564a-9b79-11474ec39792"
+tags:
+  - created_from_open_prs
+  - rule_status_added
+  - pr_author_markmsublime
+references:
+  - https://github.com/sublime-security/sublime-rules/pull/5972
