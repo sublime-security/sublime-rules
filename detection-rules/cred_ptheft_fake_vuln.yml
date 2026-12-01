@@ -1,0 +1,26 @@
+name: "Credential phishing: Fake vulnerability alert"
+description: "Detects inbound messages from free email providers that reference a CVE identifier or CVSS score alongside language claiming the recipient's workstation, system, device, or similar endpoint is affected, while the message's intent is classified as credential theft with high confidence by the NLU model."
+type: "rule"
+severity: "medium"
+source: |
+   type.inbound
+    and sender.email.domain.domain in $free_email_providers
+    and regex.icontains(body.current_thread.text,
+                        'CVE-20[0-9]{2}-[0-9]{4,7}',
+                        '\bCVSS\b'
+    )
+    and regex.icontains(body.current_thread.text,
+                        'your (?:workstation|system|device|machine|endpoint|computer|laptop|installation)'
+    )
+    and any(ml.nlu_classifier(body.current_thread.text).intents,
+            .name == "cred_theft" and .confidence == "high"
+    )
+attack_types:
+  - "Credential Phishing"
+tactics_and_techniques:
+  - "Free email provider"
+  - "Social engineering"
+detection_methods:
+  - "Content analysis"
+  - "Natural Language Understanding"
+  - "Sender analysis"
