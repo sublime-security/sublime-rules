@@ -203,21 +203,25 @@ source: |
             )
           )
   )
+  
   // exclude bounce backs & read receipts
   and not strings.ilike(sender.email.local_part,
                         "*postmaster*",
                         "*mailer-daemon*",
                         "*administrator*"
   )
-  // exclude optonline deprecated mailbox returns
-  and (
-    not strings.starts_with(sender.display_name, "Auto-reply")
-    and sender.email.domain.root_domain == "optonline.net"
-  )
-  and not regex.icontains(subject.subject, "^(undeliverable|read:)")
+  and not regex.imatch(subject.base, "(undeliverable|read:).*")
   and not any(attachments, .content_type == "message/delivery-status")
   // if the "References" is in the body of the message, it's probably a bounce
   and not any(headers.references, strings.contains(body.html.display_text, .))
+  
+  // exclude optonline deprecated mailbox returns
+  and not (
+    not strings.starts_with(sender.display_name, "Auto-reply")
+    and sender.email.domain.root_domain == "optonline.net"
+  )
+  
+  // sender profiles
   and (
     not profile.by_sender().solicited
     or (
