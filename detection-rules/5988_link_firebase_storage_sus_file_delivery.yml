@@ -1,0 +1,39 @@
+name: "PR# 5988 - Link: Firebase Storage suspicious file delivery"
+description: "Detects inbound emails containing links to firebasestorage.googleapis.com where the hosted file path matches HTML, disk image (ISO/IMG/VHD), or executable/script file types (e.g., .exe, .dll, .js, .lnk, .vbs). This pattern indicates abuse of Google's legitimate Firebase Storage service to host and deliver malicious payloads while evading detection."
+type: "rule"
+severity: "medium"
+source: |
+  type.inbound
+  and any(body.links,
+          .href_url.domain.domain == "firebasestorage.googleapis.com"
+          and (
+            regex.imatch(.href_url.path,
+                         '/v0/b/[^/]+/o/.+\.(?:s?html?|xhtml|svgz|iso|img|vhdx?)'
+            )
+            or strings.iends_with(.href_url.path,
+                                  ".bat",
+                                  ".dll",
+                                  ".exe",
+                                  ".js",
+                                  ".lnk",
+                                  ".vba",
+                                  ".vbe",
+                                  ".vbs"
+            )
+          )
+  )
+tags:
+  - "Attack surface reduction"
+  - pr_author_JFarina5
+  - created_from_open_prs
+  - rule_status_added
+attack_types:
+  - "Malware/Ransomware"
+tactics_and_techniques:
+  - "Free file host"
+  - "Evasion"
+detection_methods:
+  - "URL analysis"
+id: "05da1760-0ab2-5a41-97b9-fcd83f7abe03"
+references:
+  - https://github.com/sublime-security/sublime-rules/pull/5988
