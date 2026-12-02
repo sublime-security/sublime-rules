@@ -1,0 +1,25 @@
+name: "Brand impersonation: BuildingConnected"
+description: "Detects inbound emails where the sender display name impersonates BuildingConnected but the sending domain is not an official BuildingConnected, TradeTapp, or Imgix domain, or the message fails DMARC authentication."
+type: "rule"
+severity: "medium"
+source: |
+  type.inbound
+  and regex.icontains(sender.display_name, 'Building ?Connected')
+  // negate legitimate domains 
+  // https://support.buildingconnected.com/hc/en-us/articles/360021934373-How-to-allow-emails-from-BuildingConnected-and-TradeTapp-Gmail
+  and not (
+    sender.email.domain.root_domain in~ (
+      'buildingconnected.com',
+      'tradetapp.com',
+      'imgix.net'
+    )
+    and coalesce(headers.auth_summary.dmarc.pass, false)
+  )
+attack_types:
+  - "Credential Phishing"
+tactics_and_techniques:
+  - "Impersonation: Brand"
+  - "Spoofing"
+detection_methods:
+  - "Sender analysis"
+  - "Header analysis"
