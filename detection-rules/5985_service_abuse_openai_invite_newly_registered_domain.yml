@@ -1,0 +1,30 @@
+name: "Service abuse: OpenAI organization invite with newly registered mailto domain"
+description: "Detects inbound emails originating from openai.com that contain organization invitation language, where the message includes a mailto link pointing to a domain outside the recipient's organization that was registered within the last 30 days. Attackers abuse OpenAI's legitimate organization invite feature to deliver messages containing freshly registered mailto domains, which is a strong indicator of malicious intent given the short domain age combined with the social engineering context of the invite."
+type: "rule"
+severity: "medium"
+source: |
+  type.inbound
+  and sender.email.domain.root_domain == "openai.com"
+  and strings.icontains(body.current_thread.text,
+                        "invited you to be a member of the organization"
+  )
+  and any(body.current_thread.links,
+          .href_url.scheme == "mailto"
+          and .href_url.domain.root_domain not in $org_domains
+          and network.whois(.href_url.domain).days_old < 30
+  )
+attack_types:
+  - "Credential Phishing"
+  - "BEC/Fraud"
+tactics_and_techniques:
+  - "Social engineering"
+  - "Out of band pivot"
+detection_methods:
+  - "Whois"
+  - "URL analysis"
+  - "Content analysis"
+  - "Sender analysis"
+id: "902d7aa2-b64b-512e-9c12-36c8d1c20bcf"
+og_id: "70a62d17-3030-51b1-a59f-b0429307683d"
+testing_pr: 5985
+testing_sha: 3ba00e6ed5c55d62d1cf7d147d421bd7b451b28c
