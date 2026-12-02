@@ -1,0 +1,30 @@
+name: "PR# 5978 - Link: Affiliate redirect parameters in URL fragment or query"
+description: "Detects inbound messages containing links with suspicious tracking parameters (act, pid, uid, ofid, vid) in the URL fragment or query string, or links matching a known redirect path pattern, often used to obscure the final destination of malicious URLs."
+type: "rule"
+severity: "medium"
+source: |
+  type.inbound
+  and any(body.links,
+          all(['act=', 'pid=', 'uid=', 'ofid=', 'vid='],
+              strings.icontains(..href_url.fragment, .)
+          )
+          or all(['act', 'pid', 'uid', 'ofid', 'vid'],
+                 . in keys(..href_url.query_params_decoded)
+          )
+          or regex.icontains(.href_url.fragment,
+                             '(?:^|/)(?:cl|oop|un)/\d+_md/\d+/\d+/\d+/\d+/[0-9a-f]{24}'
+          )
+  )
+attack_types:
+  - "Credential Phishing"
+tactics_and_techniques:
+  - "Open redirect"
+detection_methods:
+  - "URL analysis"
+id: "624ee364-cc5b-5ede-8bda-e65054415bd1"
+tags:
+  - created_from_open_prs
+  - rule_status_added
+  - pr_author_JFarina5
+references:
+  - https://github.com/sublime-security/sublime-rules/pull/5978
