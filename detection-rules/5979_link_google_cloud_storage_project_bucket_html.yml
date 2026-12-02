@@ -1,0 +1,33 @@
+name: "Link: Google Cloud Storage project bucket hosted HTML page"
+description: "Detects inbound messages containing links to storage.googleapis.com or storage.cloud.google.com whose path points to a top-level HTML object in a Firebase Storage (*.firebasestorage.app) or App Engine (*.appspot.com) project bucket, a pattern used to abuse trusted Google infrastructure for hosting malicious pages."
+type: "rule"
+severity: "medium"
+source: |
+  type.inbound
+  and any(body.links,
+          (
+            .href_url.domain.domain in (
+              "storage.googleapis.com",
+              "storage.cloud.google.com",
+              "firebasestorage.googleapis.com"
+            )
+            // /<project>[.]firebasestorage[.]app/<object>[.]html
+            // or /<project>[.]appspot[.]com/<object>[.]html
+            // or /v0/b/<project>[.](firebasestorage[.]app|appspot[.]com)/o/<object>[.]html
+            and regex.imatch(.href_url.path,
+                             '/[^/]+\.(?:firebasestorage\.app|appspot\.com)/[^/]+\.s?html?',
+                             '/v0/b/[^/]+\.(?:firebasestorage\.app|appspot\.com)/o/.*\.s?html?'
+            )
+          )
+  )
+attack_types:
+  - "Credential Phishing"
+tactics_and_techniques:
+  - "Free file host"
+  - "Evasion"
+detection_methods:
+  - "URL analysis"
+id: "306bdb38-7dad-5712-808e-4db567763203"
+og_id: "0ffc00e9-ee97-5fba-9d45-05e118026f85"
+testing_pr: 5979
+testing_sha: 241140fcc980a48a1b716bb0b308baa160e7d15e
