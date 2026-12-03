@@ -1,0 +1,31 @@
+name: "Link: Zoom Docs form with no questions linking off Zoom"
+description: "Detects links to a Zoom Docs form that collects nothing and instead sends the reader to a site outside Zoom. Forms like this abuse Zoom's trusted domain as a stepping stone to a credential phishing page."
+type: "rule"
+severity: "medium"
+source: |
+  type.inbound
+  and any(filter(body.links,
+                 .href_url.domain.domain == "docs.zoom.us"
+                 and strings.istarts_with(.href_url.path, "/form/")
+          ),
+          any(ml.link_analysis(.).additional_responses,
+              .url.url == "lincoln://metadata/zoom/forms"
+              // the form asks nothing: its items are only text blocks and images
+              and not any(.json["items"], .["type"] not in ("text", "image"))
+              // and it links off Zoom
+              and any(.json["document"]["links"],
+                      strings.istarts_with(.["link_url"], "http")
+                      and strings.parse_url(.["link_url"]).domain.root_domain not in (
+                        "zoom.us",
+                        "zoom.com"
+                      )
+              )
+          )
+  )
+attack_types:
+  - "Credential Phishing"
+tactics_and_techniques:
+  - "Free file host"
+  - "Social engineering"
+detection_methods:
+  - "URL analysis"
