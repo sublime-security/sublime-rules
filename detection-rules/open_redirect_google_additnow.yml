@@ -1,0 +1,28 @@
+name: "Open redirect: Google additnow"
+description: "Detects inbound messages containing links that abuse Google's apis.google.com/additnow/l redirect endpoint to forward recipients to a destination outside of Google. Messages from google.com or other highly trusted sender domains that pass DMARC authentication are excluded."
+type: "rule"
+severity: "medium"
+source: |
+  type.inbound
+  and any(body.links,
+          "google_additnow_open_redirect" in .href_url.rewrite.encoders
+          and coalesce(.href_url.domain.root_domain, "") != "google.com"
+  )
+  and not (
+    sender.email.domain.root_domain == "google.com"
+    and coalesce(headers.auth_summary.dmarc.pass, false)
+  )
+  and not (
+    sender.email.domain.root_domain in $high_trust_sender_root_domains
+    and coalesce(headers.auth_summary.dmarc.pass, false)
+  )
+attack_types:
+  - "Credential Phishing"
+tactics_and_techniques:
+  - "Open redirect"
+  - "Evasion"
+detection_methods:
+  - "URL analysis"
+  - "Header analysis"
+  - "Sender analysis"
+id: "2756977e-d8c2-5d0f-b6bc-bcc1b4cd5f96"
