@@ -1,0 +1,115 @@
+name: "PR# 6017 - Brand impersonation: OpenAI/ChatGPT"
+description: "Detects messages whose display name claims to be OpenAI or ChatGPT (including confusable-character lookalikes) but are not sent from verified OpenAI/ChatGPT domains or their Apple relay addresses. Flags messages containing links to external, unowned domains paired with credential-theft intent or billing/subscription lure language, as well as links that visually mismatch their destination while claiming to point to OpenAI, use known URL shorteners, or resolve to newly registered domains. Legitimate OpenAI mail passing DMARC, OpenAI's status page, and other highly trusted sender domains are excluded."
+type: "rule"
+severity: "medium"
+source: |
+  type.inbound
+  // the display name claims openai... the "l" catches "OpenAl" (lowercase L
+  // lookalike), which replace_confusables leaves alone
+  and regex.icontains(strings.replace_confusables(sender.display_name),
+                      '\b(?:chat\s*gpt|open\s*a[il])\b'
+  )
+  and (
+    (
+      // not from openai or its apple relay...
+      not (
+        sender.email.domain.root_domain in ("openai.com", "chatgpt.com")
+        or regex.icontains(sender.email.email,
+                           '_at_(?:[a-z0-9-]+_)*(?:openai|chatgpt)_com_[a-z0-9]+_[a-z0-9]+@(?:privaterelay\.appleid|icloud)\.com$'
+        )
+      )
+      // ... links somewhere openai, the recipient and the sender don't own...
+      and any(body.current_thread.links,
+              .href_url.domain.root_domain not in ("openai.com", "chatgpt.com")
+              and .href_url.domain.root_domain not in $org_domains
+              and .href_url.scheme != "mailto"
+              and .href_url.domain.tld != "gov"
+              // on-behalf senders link their own site... shared-hosting tenants
+              // inherit the root's age, so only an apex sender vouches for subdomains
+              and not (
+                .href_url.domain.root_domain == sender.email.domain.root_domain
+                and (
+                  sender.email.domain.domain == sender.email.domain.root_domain
+                  or .href_url.domain.domain in (
+                    sender.email.domain.root_domain,
+                    strings.concat("www.", sender.email.domain.root_domain)
+                  )
+                )
+                and coalesce(network.whois(sender.email.domain).days_old > 180,
+                             false
+                )
+              )
+      )
+      // ... with cred theft or an account lure
+      and (
+        any(ml.nlu_classifier(body.current_thread.text).intents,
+            .name == "cred_theft" and .confidence == "high"
+        )
+        or regex.icontains(strings.replace_confusables(body.current_thread.text),
+                           '(?:payment|billing) (?:method|details|information)|unable to (?:charge|process)|(?:payment|renewal|charge) (?:was |has )?(?:unsuccessful|declined|failed)|subscription (?:has been |is |will be )?(?:paused|suspended|cancel+ed|expired)'
+        )
+      )
+    )
+    // or, with no lure needed, a link that lies about going to openai or is new
+    or any(filter(body.current_thread.links, .href_url.scheme != "mailto"),
+           .href_url.domain.domain is not null
+           and .href_url.domain.root_domain not in ("openai.com", "chatgpt.com")
+           and (
+             (
+               .mismatched
+               and .display_url.domain.root_domain in (
+                 "openai.com",
+                 "chatgpt.com"
+               )
+               // openai's own mail behind esp click tracking or a link-rewriting gateway
+               and sender.email.domain.root_domain not in (
+                 "openai.com",
+                 "chatgpt.com"
+               )
+             )
+             or .href_url.domain.root_domain in $url_shorteners
+             // unknown age counts as fresh
+             or coalesce(network.whois(.href_url.domain).days_old < 90, true)
+           )
+    )
+  )
+  
+  // openai's own mail
+  and not (
+    sender.email.domain.root_domain in ("openai.com", "chatgpt.com")
+    and coalesce(headers.auth_summary.dmarc.pass, false)
+  )
+  
+  // openai's status page via incident.io
+  and not (
+    sender.email.domain.domain == "status.incident.io"
+    and coalesce(headers.auth_summary.dmarc.pass, false)
+  )
+  
+  // negate highly trusted sender domains unless they fail DMARC authentication
+  and not (
+    sender.email.domain.root_domain in $high_trust_sender_root_domains
+    and coalesce(headers.auth_summary.dmarc.pass, false)
+  )
+attack_types:
+  - "Credential Phishing"
+  - "BEC/Fraud"
+tactics_and_techniques:
+  - "Impersonation: Brand"
+  - "Social engineering"
+  - "Open redirect"
+  - "Lookalike domain"
+detection_methods:
+  - "Natural Language Understanding"
+  - "Content analysis"
+  - "URL analysis"
+  - "Whois"
+  - "Sender analysis"
+  - "Header analysis"
+id: "c330af48-d97b-51d4-8990-dcfe886f19ca"
+tags:
+  - created_from_open_prs
+  - rule_status_added
+  - pr_author_IndiaAce
+references:
+  - https://github.com/sublime-security/sublime-rules/pull/6017
