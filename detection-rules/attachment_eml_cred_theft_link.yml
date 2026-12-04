@@ -21,7 +21,11 @@ source: |
   
                   // or any links in the final dom lead to a suspicious tld
                   or any(ml.link_analysis(.).final_dom.links,
-                         .href_url.domain.tld in $suspicious_tlds
+                         (
+                           .href_url.domain.valid
+                           and .href_url.domain.tld in $suspicious_tlds
+                           and .href_url.domain.root_domain not in $tranco_1m
+                         )
                          or ml.link_analysis(.href_url).effective_url.domain.tld in $suspicious_tlds
                   )
   
@@ -203,21 +207,54 @@ source: |
             )
           )
   )
+  
+  // org-sent eml returned by the recipient's mail system
+  and not any(attachments,
+              (.content_type == "message/rfc822" or .file_extension =~ "eml")
+              and file.parse_eml(.).sender.email.domain.root_domain in $org_domains
+              and length(file.parse_eml(.).recipients.to) > 0
+              and all(file.parse_eml(.).recipients.to,
+                      .email.domain.root_domain not in $org_domains
+              )
+              and any(file.parse_eml(.).recipients.to,
+                      .email.domain.root_domain == sender.email.domain.root_domain
+              )
+  )
+  
   // exclude bounce backs & read receipts
   and not strings.ilike(sender.email.local_part,
                         "*postmaster*",
                         "*mailer-daemon*",
                         "*administrator*"
   )
-  // exclude optonline deprecated mailbox returns
-  and (
-    not strings.starts_with(sender.display_name, "Auto-reply")
-    and sender.email.domain.root_domain == "optonline.net"
-  )
-  and not regex.icontains(subject.subject, "^(undeliverable|read:)")
+  and not regex.imatch(subject.base, "(?:undeliver(?:able|ed)|read:).*")
   and not any(attachments, .content_type == "message/delivery-status")
+  // some systems attach the bounceback this way
+  and not any(attachments,
+              (.content_type == "message/rfc822" or .file_extension =~ "eml")
+              and any(file.parse_eml(.).attachments,
+                      .content_type in (
+                        "message/delivery-status",
+                        "message/feedback-report"
+                      )
+              )
+  )
   // if the "References" is in the body of the message, it's probably a bounce
   and not any(headers.references, strings.contains(body.html.display_text, .))
+  
+  // exclude optonline deprecated mailbox returns
+  and not (
+    strings.starts_with(sender.display_name, "Auto-reply")
+    and sender.email.domain.root_domain == "optonline.net"
+  )
+  
+  // negate highly trusted sender domains unless they fail DMARC authentication
+  and not (
+    sender.email.domain.root_domain in $high_trust_sender_root_domains
+    and coalesce(headers.auth_summary.dmarc.pass, false)
+  )
+  
+  // sender profiles
   and (
     not profile.by_sender().solicited
     or (
@@ -226,7 +263,6 @@ source: |
     )
   )
   and not profile.by_sender().any_messages_benign
-
 attack_types:
   - "Credential Phishing"
 tactics_and_techniques:
