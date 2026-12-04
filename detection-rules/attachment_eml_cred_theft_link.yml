@@ -8,7 +8,7 @@ source: |
   and length(attachments) == 1
   and any(attachments,
           (.content_type == "message/rfc822" or .file_extension =~ "eml")
-  
+
           // identifies suspicious URLs in the attached EML
           and any(file.parse_eml(.).body.links,
                   (
@@ -18,13 +18,17 @@ source: |
                       "high"
                     )
                   )
-  
+
                   // or any links in the final dom lead to a suspicious tld
                   or any(ml.link_analysis(.).final_dom.links,
-                         .href_url.domain.tld in $suspicious_tlds
+                         (
+                           .href_url.domain.valid
+                           and .href_url.domain.tld in $suspicious_tlds
+                           and .href_url.domain.root_domain not in $tranco_1m
+                         )
                          or ml.link_analysis(.href_url).effective_url.domain.tld in $suspicious_tlds
                   )
-  
+
                   // link redirects to a suspicious TLD
                   or any(ml.link_analysis(., mode="aggressive").redirect_history,
                          .domain.tld in $suspicious_tlds
@@ -39,21 +43,23 @@ source: |
                                     )
                            )
                     ) >= 2
-                    and length(distinct(map(ml.link_analysis(., mode="aggressive").redirect_history,
+                    and length(distinct(map(ml.link_analysis(.,
+                                                             mode="aggressive"
+                                            ).redirect_history,
                                             .domain.domain
                                         )
                                )
                     ) >= 3
                   )
           )
-  
+
           // identifies other suspicious indicators
           and (
             // engaging language in the original body
             any(ml.nlu_classifier(body.current_thread.text).entities,
                 .name == "request"
             )
-  
+
             // // engaging language in the attached EML
             or any(ml.nlu_classifier(file.parse_eml(.).body.current_thread.text).entities,
                    .name == "request"
@@ -64,7 +70,9 @@ source: |
                    .email.domain.sld in $org_slds
                    and (
                      strings.icontains(subject.subject, .email.domain.sld)
-                     or strings.icontains(sender.display_name, .email.domain.sld)
+                     or strings.icontains(sender.display_name,
+                                          .email.domain.sld
+                     )
                    )
             )
             // mismatched sender (From) and Reply-to + freemail
@@ -203,24 +211,53 @@ source: |
             )
           )
   )
-  
+
+  // org-sent eml returned by the recipient's mail system
+  and not any(attachments,
+              (.content_type == "message/rfc822" or .file_extension =~ "eml")
+              and file.parse_eml(.).sender.email.domain.root_domain in $org_domains
+              and length(file.parse_eml(.).recipients.to) > 0
+              and all(file.parse_eml(.).recipients.to,
+                      .email.domain.root_domain not in $org_domains
+              )
+              and any(file.parse_eml(.).recipients.to,
+                      .email.domain.root_domain == sender.email.domain.root_domain
+              )
+  )
+
   // exclude bounce backs & read receipts
   and not strings.ilike(sender.email.local_part,
                         "*postmaster*",
                         "*mailer-daemon*",
                         "*administrator*"
   )
-  and not regex.imatch(subject.base, "(undeliverable|read:).*")
+  and not regex.imatch(subject.base, "(?:undeliver(?:able|ed)|read:).*")
   and not any(attachments, .content_type == "message/delivery-status")
+  // some systems attach the bounceback this way
+  and not any(attachments,
+              (.content_type == "message/rfc822" or .file_extension =~ "eml")
+              and any(file.parse_eml(.).attachments,
+                      .content_type in (
+                        "message/delivery-status",
+                        "message/feedback-report"
+                      )
+              )
+  )
   // if the "References" is in the body of the message, it's probably a bounce
   and not any(headers.references, strings.contains(body.html.display_text, .))
-  
+
   // exclude optonline deprecated mailbox returns
   and not (
     strings.starts_with(sender.display_name, "Auto-reply")
     and sender.email.domain.root_domain == "optonline.net"
   )
-  
+
+  // negate highly trusted sender domains unless they fail DMARC authentication
+  and not (
+    sender.email.domain.root_domain in $high_trust_sender_root_domains
+    and coalesce(headers.auth_summary.dmarc.pass, false)
+  )
+
   // sender profiles
   and (
     not profile.by_sender().solicited
