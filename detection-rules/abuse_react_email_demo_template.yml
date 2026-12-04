@@ -1,0 +1,35 @@
+name: "Service abuse: Unedited react-email demo template with external links"
+description: "Flags inbound messages built on Resend's react-email demo/gallery template—identified by hot-linked images served from the demo's Vercel or demo.react.email static asset paths—where the unsubscribe line still references one of the template's placeholder brand names (e.g. barebones, collage, dither, skin, halo), indicating the sender never customized the template. Despite this, the message contains a link that points outside the template's example.com placeholder domain, showing the sender left the demo content intact while swapping in a real, unvetted destination URL."
+type: "rule"
+severity: "medium"
+source: |
+    type.inbound
+    // images hot-linked from resend's react email demo deployment
+    and regex.icontains(body.html.raw,
+                        'react-email-demo-[a-z0-9-]+\.vercel\.app/static/',
+                        'demo\.react\.email/static/'
+    )
+    // ... with the gallery's placeholder brand still in the unsubscribe line...
+    // a real adopter swaps in their own name
+    and regex.icontains(body.current_thread.text,
+                        'unsubscribe\s+from\s+(?:barebones|collage|dither|skin|halo)\s+marketing\s+emails'
+    )
+    // ... but a link that leaves the template... every stock link in the gallery
+    // is an example.com placeholder, so an unedited test send has nowhere else to go
+    and any(body.current_thread.links,
+            .href_url.scheme != "mailto"
+            and (
+              .href_url.ip.ip is not null
+              or .href_url.domain.root_domain != "example.com"
+            )
+    )
+attack_types:
+  - "Spam"
+  - "Credential Phishing"
+tactics_and_techniques:
+  - "Image as content"
+  - "Social engineering"
+detection_methods:
+  - "Content analysis"
+  - "HTML analysis"
+  - "URL analysis"
