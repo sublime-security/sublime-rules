@@ -1,0 +1,75 @@
+name: "Service abuse: GoToWebinar with suspicious sender or content"
+description: "Detects messages sent through legitimate GoToWebinar infrastructure where the webinar organizer has no relationship with the recipient's organization and shows signs of abuse: a newly registered domain, a well-known reply-to domain that differs from a free-mail or obscure organizer, or a sender name or subject posing as another meeting service such as Microsoft Teams, Zoom, Google Meet or Webex. The organizer is read from the X-OrganizerEmail header or, when headers are stripped, from the organizerEmail parameter on GoToWebinar footer links. This pattern indicates an actor is leveraging the trusted GoToWebinar platform to deliver fraudulent meeting or event invites while concealing their true identity."
+type: "rule"
+severity: "medium"
+source: |
+  type.inbound
+  and sender.email.domain.root_domain == "gotowebinar.com"
+  // organizer addresses from the header (GoTo stamps it twice) and the footer links (survives when headers are stripped)
+  and any(flatten([
+                    map(filter(flatten(map(headers.hops, .fields)),
+                               .name =~ "x-organizeremail"
+                        ),
+                        .value
+                    ),
+                    flatten(map(body.links,
+                                .href_url.query_params_decoded["organizerEmail"]
+                            )
+                    )
+                  ]
+          ),
+          // not GoTo's own webinars
+          not strings.parse_email(.).domain.root_domain in (
+            "gotowebinar.com",
+            "goto.com",
+            "logmein.com",
+            "gotomeeting.com",
+            "getgo.com"
+          )
+          // the organizer has no relationship with this org
+          and strings.parse_email(.).email not in $recipient_emails
+          and (
+            strings.parse_email(.).domain.root_domain in $free_email_providers
+            or (
+              strings.parse_email(.).domain.root_domain not in $org_domains
+              and strings.parse_email(.).domain.root_domain not in $recipient_domains
+            )
+          )
+          and (
+            (
+              // reply-to on a well-known domain that differs from the organizer
+              any(headers.reply_to,
+                  .email.domain.root_domain in $tranco_10k
+                  and .email.domain.root_domain != strings.parse_email(..).domain.root_domain
+              )
+              // only when the organizer is freemail or not well-known, since legitimate orgs often use multiple domains
+              and (
+                strings.parse_email(.).domain.root_domain in $free_email_providers
+                or strings.parse_email(.).domain.root_domain not in $tranco_1m
+              )
+            )
+            // organizer domain is newly registered
+            or network.whois(strings.parse_email(.).domain).days_old < 30
+            // a webinar posing as another meeting service's invite
+            or any([sender.display_name, subject.subject],
+                   regex.icontains(.,
+                                   '\b(?:google meet|(?:microsoft|ms) teams|teams meetings?|webex|zoom meetings?)\b'
+                   )
+            )
+          )
+  )
+attack_types:
+  - "BEC/Fraud"
+  - "Credential Phishing"
+  - "Spam"
+tactics_and_techniques:
+  - "Social engineering"
+  - "Free email provider"
+  - "Impersonation: Brand"
+detection_methods:
+  - "Header analysis"
+  - "Content analysis"
+  - "URL analysis"
+  - "Whois"
+  - "Sender analysis"
+id: "04f21a38-354b-596e-810a-9fcfd3afc771"
