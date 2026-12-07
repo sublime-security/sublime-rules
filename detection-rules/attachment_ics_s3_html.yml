@@ -3,21 +3,29 @@ description: "Detects inbound emails carrying ICS calendar attachments whose emb
 type: "rule"
 severity: "medium"
 source: |
-    type.inbound
-    and any(attachments,
-            (
-              .file_type == "ics"
-              or .file_extension == "ics"
-              or .content_type in ("application/ics", "text/calendar")
-            )
-            and any(beta.file.parse_ics(.).events,
-                    any(.links,
-                        .href_url.domain.root_domain == "amazonaws.com"
-                        and strings.icontains(.href_url.domain.subdomain, "s3")
-                        and regex.imatch(.href_url.path, '/(?:[^/]+/)?[^/]*\.htm.*')
-                    )
-            )
+  type.inbound
+  and any(attachments,
+          (
+            .file_type == "ics"
+            or .file_extension == "ics"
+            or .content_type in ("application/ics", "text/calendar")
+          )
+          and any(beta.file.parse_ics(.).events,
+                  any(.links,
+                      .href_url.domain.root_domain == "amazonaws.com"
+                      and strings.icontains(.href_url.domain.subdomain, "s3")
+                      and regex.imatch(.href_url.path, '/(?:[^/]+/)?[^/]*\.htm.*')
+                  )
+          )
+  )
+  and not (
+    strings.istarts_with(subject.base,
+                         "accepted:",
+                         "declined:",
+                         "_accepted:",
+                         "_declined:"
     )
+  )
 attack_types:
   - "Credential Phishing"
 tactics_and_techniques:
