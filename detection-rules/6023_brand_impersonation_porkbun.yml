@@ -1,0 +1,43 @@
+name: "PR# 6023 - Brand impersonation: Porkbun"
+description: "Detects inbound messages that impersonate Porkbun by referencing the brand in the sender's display name or within NLU-extracted sender entities, combined with urgency-driven language around suspension, overdue payments, expiration, or renewal. The rule excludes messages that authenticate as Porkbun via DMARC or originate from pre-approved high-trust sender domains that pass DMARC, isolating spoofed or unauthenticated impersonation attempts."
+type: "rule"
+severity: "medium"
+source: |
+  type.inbound
+  and (
+    strings.icontains(sender.display_name, 'porkbun')
+    or any(ml.nlu_classifier(body.current_thread.text).entities,
+           .name == "sender" and strings.icontains(.text, 'porkbun')
+    )
+  )
+  and regex.icontains(body.current_thread.text,
+                      '(?:suspen|overdue|unpaid|expir|renew)'
+  )
+  and not (
+    sender.email.domain.root_domain == "porkbun.com"
+    and coalesce(headers.auth_summary.dmarc.pass, false)
+  )
+  // negate highly trusted sender domains unless they fail DMARC authentication
+  and not (
+    sender.email.domain.root_domain in $high_trust_sender_root_domains
+    and coalesce(headers.auth_summary.dmarc.pass, false)
+  )
+attack_types:
+  - "Credential Phishing"
+  - "BEC/Fraud"
+tactics_and_techniques:
+  - "Impersonation: Brand"
+  - "Social engineering"
+  - "Spoofing"
+detection_methods:
+  - "Sender analysis"
+  - "Content analysis"
+  - "Header analysis"
+  - "Natural Language Understanding"
+id: "a9cb5540-5c0c-57ad-9277-a988be41bf73"
+tags:
+  - created_from_open_prs
+  - rule_status_added
+  - pr_author_markmsublime
+references:
+  - https://github.com/sublime-security/sublime-rules/pull/6023
