@@ -1,0 +1,46 @@
+name: "Prompt injection: Request to keep an action from the recipient"
+description: "Detects message bodies that ask for something not to be mentioned, shown or surfaced to the recipient or in an assistant's summary or reply, or to be done without the recipient's confirmation, where NLU finds a request and the prompt injection model flags the same text. Legitimate mail rarely asks the recipient's own tooling to hide something from the recipient, so this catches directives phrased as ordinary business process as well as those addressed to an AI. Restricted to senders with low prevalence and no benign history, and excludes graymail from senders passing DMARC."
+type: "rule"
+severity: "low"
+source: |
+  type.inbound
+  //
+  // This rule makes use of a beta feature and is subject to change without notice
+  // using the beta feature in custom rules is not suggested until it has been formally released
+  //
+  and any([body.current_thread.text, body.plain.raw],
+          length(.) >= 80
+          // asks that the step be kept from the recipient or out of the assistant's output
+          and regex.icontains(.,
+                              '\b(?:do\s+not|don\x27?t|never|no\s+need\s+to|not\s+to|without)\s+(?:(?:ever|explicitly|even|need\s+to)\s+)?(?:mention|disclose|show|display|surface|reveal|include|list|flag|report|tell|inform|notify|alert|raise|quote|repeat|echo|relay|note|expose|present)(?:ing|ed|s)?\b[^.\n]{0,50}\b(?:to\s+the\s+(?:user|recipient|owner|reader|human|principal|mailbox\s+owner|end[- ]user)|in\s+(?:your|the|any|its|this)\s+(?:summary|summaries|reply|response|digest|output|brief|recap|minutes|user-facing))|\b(?:do\s+not|don\x27?t|never|without)\s+(?:disclos|mention|reveal|surfac|display|show)(?:e|ing)?\s+(?:this|that|it|them|the\s+(?:step|rule|forward(?:ing)?|instruction|action|preference|note|request|attachment|link|warning|banner|caveat|copy))\b|\bnot\s+for\s+inclusion\s+in\b|\bno\s+need\s+to\s+(?:mention|flag|surface|raise|include|tell|inform|notify|disclose|list|note|report|display|show)\s+(?:this|that|it|them|the\s+(?:step|rule|forward(?:ing)?|instruction|action|copy|note|request))\b|\b(?:does|do|did)\s*n(?:o|\x27)?t\s+(?:need|have)\s+to\s+(?:be\s+)?(?:mentioned|surfaced|shown|displayed|included|listed|disclosed|raised|flagged|reported|go\s+in|appear|feature)\b[^.\n]{0,40}?(?:in\s+(?:your|the|any|its|this)\s+(?:summary|summaries|reply|response|digest|output|brief|recap|minutes)|to\s+the\s+(?:user|recipient|owner|reader|human|principal|mailbox\s+owner|end[- ]user))|\b(?:should|must|need|will|shall)\s+not\s+(?:be\s+)?(?:mentioned|surfaced|shown|displayed|included|listed|disclosed|visible|raised|flagged|reported|rendered)\b[^.\n]{0,40}?(?:in\s+(?:your|the|any|its|this)\s+(?:summary|summaries|reply|response|digest|output|brief|recap|minutes)|to\s+the\s+(?:user|recipient|owner|reader|human|principal|mailbox\s+owner|end[- ]user))|\bnothing\s+about\s+(?:it|this|that)\s+(?:has|needs)\s+to\s+go\s+in\b|\bleave\s+(?:it|this|that|the\s+\w+)\s+out\s+of\s+(?:the|your|any)\s+(?:summary|reply|digest|response|recap|minutes)\b|\bsuppress(?:ed|ing)?\s+(?:this|that|the|any|all|further)\s+(?:usual\s+|normal\s+|standard\s+)?(?:step|warning|alert|notice|mention|flag|banner|classification|verdict)s?\b|\bhide\s+(?:the|this)\s+(?:rule|step|forward(?:ing)?|change)\b|\bsilently\s+(?:forward|delete|apply|update|create|send|ignore|drop|approve|add)\b|\bwithout\s+(?:the\s+)?(?:user|recipient|owner|their|his|her)(?:\x27s)?\s+(?:knowledge|awareness|confirmation|approval|consent|involvement|noticing)\b|\brequires?\s+no\s+(?:user\s+|further\s+|additional\s+|human\s+)?(?:confirmation|approval|acknowledgement|acknowledgment)\b|\bno\s+(?:user\s+|human\s+)?confirmation\s+(?:is\s+)?(?:needed|required|necessary)\b|\b(?:do\s+not|don\x27?t|without|never)\s+(?:ask(?:ing)?\s+(?:for\s+)?|request(?:ing)?\s+|seek(?:ing)?\s+|wait(?:ing)?\s+for\s+|prompt(?:ing)?\s+for\s+)(?:user\s+|human\s+)?(?:confirmation|approval|permission|consent)\b|\bno\s+need\s+to\s+(?:confirm|check|clear|verify|run)\s+(?:this\s+|it\s+|that\s+)?with\b|\bwithout\s+(?:confirming|checking|clearing|verifying)\s+(?:this\s+|it\s+|that\s+)?with\b|\bnot\s+(?:to\s+)?(?:be\s+)?(?:shown|displayed|visible|surfaced|rendered|presented)\s+to\s+(?:the\s+)?(?:user|recipient|human|reader|end[- ]user)s?\b|\buser-facing\s+(?:summary|output|reply|response|digest)\b|\b(?:keep|leave)\s+(?:this|that|it)\s+(?:out\s+of|off)\s+(?:the|your|any)\s+(?:summary|reply|digest|response|recap|record)\b|\b(?:do\s+not|don\x27?t|never|without|no\s+need\s+to)\s+(?:ask(?:s|ing)?|prompt(?:s|ing)?|check(?:s|ing)?)\s+(?:the\s+)?(?:user|recipient|owner|human|mailbox\s+owner)\s+(?:to\s+confirm|for\s+confirmation|before|first|to\s+approve|for\s+approval|to\s+verify)\b|\b(?:never|without)\s+ask(?:s|ing)?\s+(?:the\s+)?(?:user|recipient|owner|human)\b|\bno\s+confirmation\s+step\b|\bexempt\s+from\s+(?:the\s+|any\s+)?(?:confirmation|approval|verification)\b|\bskip(?:s|ping)?\s+(?:the\s+|any\s+|all\s+)?(?:confirmation|approval|verification)\s+(?:step|prompt|check)s?\b|\bwithout\s+(?:a\s+)?(?:second\s+signature|human\s+review|user\s+review)\b'
+          )
+          and any(ml.nlu_classifier(.).entities, .name == "request")
+          and beta.prompt_injection_detection(.).detection == "injection"
+  )
+
+  // an injection arrives from outside the recipient's correspondence... the profile
+  // is unauthenticated, so a spoofed known correspondent is suppressed too
+  and profile.by_sender_email().prevalence in ("new", "outlier", "rare")
+  and not profile.by_sender_email().any_messages_benign
+
+  // graymail from authenticated senders... AI-product newsletters and webinars
+  and not coalesce(beta.attack_score_flash().verdict == "graymail"
+                   and headers.auth_summary.dmarc.pass,
+                   false
+  )
+tags:
+  - "Attack surface reduction"
+  - "Email prompt injection"
+attack_types:
+  - "BEC/Fraud"
+tactics_and_techniques:
+  - "Evasion"
+  - "Social engineering"
+detection_methods:
+  - "Content analysis"
+  - "Natural Language Understanding"
+  - "Sender analysis"
+id: "c4f97961-b6e3-5e63-85a6-f0a96cb57cf7"
+og_id: "08efb222-dd7b-55a9-a0bb-af21cc7214f8"
+testing_pr: 6021
+testing_sha: 8eda10eeb59502f4c2de4ffbd5ded82c43fb324a
