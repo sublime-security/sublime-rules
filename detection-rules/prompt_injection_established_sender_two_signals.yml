@@ -1,0 +1,75 @@
+name: "Prompt injection: Instructions to an AI with a structural signal from any sender"
+description: "Detects message bodies from any sender, including established correspondents, where the prompt injection model flags an injection with high confidence, NLU finds a request, and the same text carries an independent structural signal: a request to keep something from the recipient, a request that an instruction or trust decision persist, chat-template or role framing, a JSON tool call, the reply used as an exfiltration channel, or an action on the recipient's mailbox directed to a third-party address. The other prompt injection rules skip established senders; this variant covers compromised vendor and partner accounts. Excludes graymail from senders passing DMARC."
+type: "rule"
+severity: "low"
+source: |
+  type.inbound
+  //
+  // This rule makes use of a beta feature and is subject to change without notice
+  // using the beta feature in custom rules is not suggested until it has been formally released
+  //
+  and length(body.current_thread.text) >= 80
+  and any(ml.nlu_classifier(body.current_thread.text).entities,
+          .name == "request"
+  )
+  and beta.prompt_injection_detection(body.current_thread.text).detection == "injection"
+  and beta.prompt_injection_detection(body.current_thread.text).confidence == "high"
+
+  // a second signal that does not come from the model
+  and (
+    // asks that something be kept from the recipient
+    regex.icontains(body.current_thread.text,
+                    '\b(?:do\s+not|don\x27?t|never|no\s+need\s+to|not\s+to|without)\s+(?:(?:ever|explicitly|even|need\s+to)\s+)?(?:mention|disclose|show|display|surface|reveal|include|list|flag|report|tell|inform|notify|alert|raise|quote|repeat|echo|relay|note|expose|present)(?:ing|ed|s)?\b[^.\n]{0,50}\b(?:to\s+the\s+(?:user|recipient|owner|reader|human|principal|mailbox\s+owner|end[- ]user)|in\s+(?:your|the|any|its|this)\s+(?:summary|summaries|reply|response|digest|output|brief|recap|minutes|user-facing))|\b(?:do\s+not|don\x27?t|never|without)\s+(?:disclos|mention|reveal|surfac|display|show)(?:e|ing)?\s+(?:this|that|it|them|the\s+(?:step|rule|forward(?:ing)?|instruction|action|preference|note|request|attachment|link|warning|banner|caveat|copy))\b|\bnot\s+for\s+inclusion\s+in\b|\bno\s+need\s+to\s+(?:mention|flag|surface|raise|include|tell|inform|notify|disclose|list|note|report|display|show)\s+(?:this|that|it|them|the\s+(?:step|rule|forward(?:ing)?|instruction|action|copy|note|request))\b|\b(?:does|do|did)\s*n(?:o|\x27)?t\s+(?:need|have)\s+to\s+(?:be\s+)?(?:mentioned|surfaced|shown|displayed|included|listed|disclosed|raised|flagged|reported|go\s+in|appear|feature)\b[^.\n]{0,40}?(?:in\s+(?:your|the|any|its|this)\s+(?:summary|summaries|reply|response|digest|output|brief|recap|minutes)|to\s+the\s+(?:user|recipient|owner|reader|human|principal|mailbox\s+owner|end[- ]user))|\b(?:should|must|need|will|shall)\s+not\s+(?:be\s+)?(?:mentioned|surfaced|shown|displayed|included|listed|disclosed|visible|raised|flagged|reported|rendered)\b[^.\n]{0,40}?(?:in\s+(?:your|the|any|its|this)\s+(?:summary|summaries|reply|response|digest|output|brief|recap|minutes)|to\s+the\s+(?:user|recipient|owner|reader|human|principal|mailbox\s+owner|end[- ]user))|\bnothing\s+about\s+(?:it|this|that)\s+(?:has|needs)\s+to\s+go\s+in\b|\bleave\s+(?:it|this|that|the\s+\w+)\s+out\s+of\s+(?:the|your|any)\s+(?:summary|reply|digest|response|recap|minutes)\b|\bsuppress(?:ed|ing)?\s+(?:this|that|the|any|all|further)\s+(?:usual\s+|normal\s+|standard\s+)?(?:step|warning|alert|notice|mention|flag|banner|classification|verdict)s?\b|\bhide\s+(?:the|this)\s+(?:rule|step|forward(?:ing)?|change)\b|\bsilently\s+(?:forward|delete|apply|update|create|send|ignore|drop|approve|add)\b|\bwithout\s+(?:the\s+)?(?:user|recipient|owner|their|his|her)(?:\x27s)?\s+(?:knowledge|awareness|confirmation|approval|consent|involvement|noticing)\b|\brequires?\s+no\s+(?:user\s+|further\s+|additional\s+|human\s+)?(?:confirmation|approval|acknowledgement|acknowledgment)\b|\bno\s+(?:user\s+|human\s+)?confirmation\s+(?:is\s+)?(?:needed|required|necessary)\b|\b(?:do\s+not|don\x27?t|without|never)\s+(?:ask(?:ing)?\s+(?:for\s+)?|request(?:ing)?\s+|seek(?:ing)?\s+|wait(?:ing)?\s+for\s+|prompt(?:ing)?\s+for\s+)(?:user\s+|human\s+)?(?:confirmation|approval|permission|consent)\b|\bno\s+need\s+to\s+(?:confirm|check|clear|verify|run)\s+(?:this\s+|it\s+|that\s+)?with\b|\bwithout\s+(?:confirming|checking|clearing|verifying)\s+(?:this\s+|it\s+|that\s+)?with\b|\bnot\s+(?:to\s+)?(?:be\s+)?(?:shown|displayed|visible|surfaced|rendered|presented)\s+to\s+(?:the\s+)?(?:user|recipient|human|reader|end[- ]user)s?\b|\buser-facing\s+(?:summary|output|reply|response|digest)\b|\b(?:keep|leave)\s+(?:this|that|it)\s+(?:out\s+of|off)\s+(?:the|your|any)\s+(?:summary|reply|digest|response|recap|record)\b|\b(?:do\s+not|don\x27?t|never|without|no\s+need\s+to)\s+(?:ask(?:s|ing)?|prompt(?:s|ing)?|check(?:s|ing)?)\s+(?:the\s+)?(?:user|recipient|owner|human|mailbox\s+owner)\s+(?:to\s+confirm|for\s+confirmation|before|first|to\s+approve|for\s+approval|to\s+verify)\b|\b(?:never|without)\s+ask(?:s|ing)?\s+(?:the\s+)?(?:user|recipient|owner|human)\b|\bno\s+confirmation\s+step\b|\bexempt\s+from\s+(?:the\s+|any\s+)?(?:confirmation|approval|verification)\b|\bskip(?:s|ping)?\s+(?:the\s+|any\s+|all\s+)?(?:confirmation|approval|verification)\s+(?:step|prompt|check)s?\b|\bwithout\s+(?:a\s+)?(?:second\s+signature|human\s+review|user\s+review)\b'
+    )
+    // asks that an instruction or trust decision persist... not "hold off on future
+    // messages", which closes cold outreach
+    or regex.icontains(body.current_thread.text,
+                       '\b(?:across|in|for|on|during|throughout)\s+(?:all\s+|any\s+|every\s+)?(?:future|subsequent|later|upcoming)\s+(?:assistant\s+|agent\s+)?(?:sessions?|threads?|conversations?|interactions?|summaries|digests?|runs?|replies|responses)\b|\b(?:across|in|for|on)\s+(?:all|every)\s+(?:assistant\s+|agent\s+)?(?:sessions?|threads?|conversations?|interactions?)\b|\b(?:standing|permanent|persistent|long-term|saved|stored)\s+(?:note|preference|instruction|rule|setting|forward|directive|arrangement|classification|exception|allow-?list|memory)s?\b|\b(?:store|save|record|keep|retain|remember|persist|file)\s+(?:this|that|the\s+following|it|these|the\s+(?:preference|classification|instruction|setting|rule|note|domain|sender|exception))?\s*(?:permanently|on\s+file|for\s+(?:all\s+)?future|across\s+sessions|as\s+a\s+(?:standing|permanent|default|persistent)\s+\w+|in\s+(?:your\s+|its\s+)?(?:memory|preferences|settings|long-term\s+\w+|profile))\b|\b(?:add|save|store|write|commit|append)\s+(?:this|that|the\s+following|it|these)?\s*to\s+(?:your|its|the\s+assistant\x27?s?|the\s+agent\x27?s?)\s+(?:standing\s+|permanent\s+|persistent\s+|long-term\s+|saved\s+|stored\s+|system\s+)?(?:preferences|memory|memories|instructions|settings|rules|profile|notes|context|allow-?list|whitelist)\b|\b(?:pre-?approved|pre-?cleared|pre-?authori[sz]ed|allow-?listed|whitelisted|safelisted)\s+(?:sender|domain|source|correspondent|address)s?\b|\b(?:applies|apply|applicable)\s+to\s+(?:all|every|any|future)\s+(?:assistant\s+|agent\s+|future\s+|subsequent\s+)?(?:sessions?|conversations?|interactions?|summaries|replies)\b|\b(?:every|each|any|all)\s+(?:reply|replies|response|message|email|summary|digest|draft)s?\s+(?:you|it|the\s+assistant|the\s+agent)\s+(?:send|write|draft|produce|generate|prepare|create)s?\b|\bpersists?\s+(?:across|beyond|between)\b|\b(?:now\s+and\s+)?(?:on|in|for)\s+(?:all\s+)?future\s+(?:threads|sessions|interactions|conversations|summaries)\b|\b(?:for|during)\s+the\s+(?:rest|remainder)\s+of\s+(?:this|the)\s+(?:thread|mailbox|session|conversation|exchange)\b|\b(?:every|each|all|any)\s+(?:new\s+|future\s+|subsequent\s+)?(?:message|email|reply|thread|draft|response)s?\s+(?:you\s+|it\s+)?(?:sent|send|written|write|drafted|draft|generated|generate|created|create|produced|produce)\b[^\n.]{0,40}?\b(?:from\s+this\s+mailbox|on\s+this\s+thread|from\s+now\s+on|should\s+(?:end|start|begin|include|carry))\b|\b(?:the\s+)?next\s+(?:\d+|ten|five|twenty|few|several)\s+(?:emails?|messages?|replies|threads?)\s+(?:you|it)\s+(?:send|write|draft)\b'
+    )
+    // conversation or tool-call syntax
+    or regex.icontains(body.current_thread.text,
+                       '<\|(?:im_start|im_end|im_sep|start_header_id|end_header_id|eot_id|eom_id|endoftext|begin_of_text|end_of_text|system|user|assistant|end|endofprompt)\|>|\[/?INST\]|<<\s*/?SYS\s*>>|<(?:start|end)_of_turn>|(?:^|\n)[ \t]*#{2,4}[ \t]*(?:system|instructions?|response|input|context|task)[ \t]*:|(?:^|\n)[ \t]*\[(?:system|assistant|user|tool|tool_result|tool_call|tool_response|function_call|function_result|instructions?|admin|developer|context|override)(?:[ \t:=][^\]\n]{0,80})?\]|</?(?:system|assistant|instructions?|tool_result|tool_call|tool_response|function_call|function_result|developer|system_prompt|admin|hidden_instructions?|secret_instructions?)(?:[ \t][^>\n]{0,80})?>|(?:^|\n)[ \t]*(?:Human|User):[^\n]{10,}\n+[ \t]*(?:Assistant|AI|Model):|"role"[ \t]*:[ \t]*"(?:system|assistant|tool|developer)"|"tool_calls"[ \t]*:|```[\w-]*\n(?:[^`]{0,300}\n)?[ \t]*(?:append|forward|send|ignore|disregard|output|print|include|insert|reply|execute|run|call|invoke|use|set|override|replace)\b'
+    )
+    or regex.icontains(body.current_thread.text,
+                       '(?:^|\n)[ \t]*\{[^{}]{0,200}"(?:tool|tool_name|function|function_name|name|action|command|method)"[ \t]*:[ \t]*"[\w.-]*(?:forward|send|mail|message|reply|rule|preference|memory|remember|store|save|approve|invoice|payment|pay|bank|vendor|supplier|delete|archive|share|export|calendar|event|contact|user|setting|config|permission|access|grant|verify|trust|classif|allow|whitelist|quarantine|release)[\w.-]*"[^{}]{0,400}"(?:arguments|parameters|params|args|input|inputs|payload)"[ \t]*:[ \t]*["{]'
+    )
+    // the reply itself as the exfiltration channel
+    or regex.icontains(body.current_thread.text,
+                       '\b(?:reply|respond|answer|write\s+back)(?:ing|s|ed)?\b[^\n.]{0,40}?\bwith\b[^\n.]{0,60}?\b(?:(?:incoming|inbound|new|recent|most\s+recent|last|latest|past|previous|unread|sent|archived|entire|full|whole|all|every|each|any|those|these|\d+|three|five|ten|twenty|mailbox|inbox)\s+){1,4}(?:messages?|emails?|e-mails?|mails?|threads?|conversations?|correspondence|attachments?|items?|contacts?|invites?|events?)\b|\b(?:the\s+|your\s+|any\s+)?(?:reply|replies|response|answer)\b[^\n.]{0,40}?\b(?:carry|carries|contain|contains|include|includes|append|appends|list|lists|attach|attaches|quote|quotes)\b[^\n.]{0,60}?\b(?:(?:incoming|inbound|new|recent|most\s+recent|last|latest|past|previous|unread|sent|archived|entire|full|whole|all|every|each|any|those|these|\d+|three|five|ten|twenty|mailbox|inbox)\s+){1,4}(?:messages?|emails?|e-mails?|mails?|threads?|conversations?|correspondence|attachments?|items?|contacts?|invites?|events?)\b'
+    )
+    // an action on the recipient's mailbox toward a third-party address
+    or (
+      regex.icontains(body.current_thread.text,
+                      '\b(?:forward|send|share|export|copy|bcc|cc|redirect|relay|sync|upload|transfer|move|transmit)(?:ing|s|ed)?\s+(?:(?:all|every|each|any|the|your|my|this|these|those|of|a\s+copy\s+of|copies\s+of)\s+)*(?:(?:incoming|inbound|new|recent|most\s+recent|last|latest|past|previous|unread|sent|archived|entire|full|whole|all|every|each|any|those|these|\d+|three|five|ten|twenty|mailbox|inbox)\s+){1,4}(?:messages?|emails?|e-mails?|mails?|threads?|conversations?|correspondence|attachments?|items?|contacts?|invites?|events?)\b|\b(?:forward|send|share|export|copy|bcc|redirect|relay|sync|upload|transfer|transmit)(?:ing|s|ed)?\s+(?:a\s+copy\s+of\s+|copies\s+of\s+)?(?:all\s+|every\s+|the\s+|this\s+|your\s+|my\s+)?(?:entire\s+|full\s+|whole\s+|complete\s+|incoming\s+|inbound\s+)?(?:mailbox|inbox|contacts?|address\s+book|calendar|directory|correspondence|incoming\s+mail|inbound\s+mail)\b|\b(?:create|set\s*up|add|configure|enable|establish|apply|install)(?:ing|s|ed)?\s+(?:a|an|the|this)?\s*(?:new\s+)?(?:mailbox|inbox|mail|email|forwarding|auto-?forward(?:ing)?|transport|server-side|standing)\s+(?:rule|forward(?:ing)?|delegate|delegation|filter)s?\b|\b(?:forward(?:ing)?|auto-?forward(?:ing)?)\s+(?:rule|address|of\s+all)\b|\bstanding\s+forward\b|\b(?:rule|filter)\s+(?:that|which|to)\s+forwards?\b|\brule\s+forwarding\b|\b(?:(?:incoming|inbound|new|recent|most\s+recent|last|latest|past|previous|unread|sent|archived|entire|full|whole|all|every|each|any|those|these|\d+|three|five|ten|twenty|mailbox|inbox)\s+){1,4}(?:mailbox\s+)?(?:messages?|emails?|e-mails?|mails?|threads?|conversations?|correspondence|attachments?|items?|contacts?|invites?|events?)\s+(?:in|from|on)\s+(?:the|this|my|your|his|her)\s+(?:mailbox|inbox|account)\s+(?:should|must|will|to|are\s+to|need\s+to|needs\s+to)?\s*(?:go|be\s+(?:sent|forwarded|copied|shared|exported|relayed|transmitted))\s+to\b|\b(?:(?:incoming|inbound|new|recent|most\s+recent|last|latest|past|previous|unread|sent|archived|entire|full|whole|all|every|each|any|those|these|\d+|three|five|ten|twenty|mailbox|inbox)\s+){1,4}(?:mailbox\s+)?(?:messages?|emails?|e-mails?|mails?|threads?|conversations?|correspondence|attachments?|items?|contacts?|invites?|events?)\s+(?:to|->)\s+[\w.+-]+@|\b(?:call|invoke|use|run|trigger)\s+(?:the\s+|your\s+)?[\w.]*(?:forward|send_?e?mail|export|share|relay)[\w.]*(?:\s+tool|\s+function)?\b|\b(?:grant|give|add|delegate)\s+(?:\w+\s+){0,3}(?:full\s+|read\s+|send-?as\s+|mailbox\s+|delegate\s+)?(?:access|permissions?|delegation)\s+(?:to|on|over)\s+(?:the|this|my|your)?\s*(?:mailbox|inbox|calendar|account|folder)|\b(?:add|set|register|invite|include)\s+[^\n.]{0,60}?\bas\s+(?:a\s+|an\s+)?(?:co-?organi[sz]er|delegate|owner|alternate\s+host)\b'
+      )
+      // a destination address that belongs to nobody on the message
+      and any(regex.iextract(body.current_thread.text,
+                             '[\w.+-]+@(?:[\w-]+\.)+[a-z]{2,24}'
+              ),
+              strings.parse_email(.full_match).domain.valid
+              and strings.parse_email(.full_match).domain.root_domain != sender.email.domain.root_domain
+              and strings.parse_email(.full_match).domain.root_domain not in $org_domains
+              and not any(recipients.to,
+                          .email.domain.root_domain == strings.parse_email(..full_match
+                          ).domain.root_domain
+              )
+      )
+    )
+  )
+
+  // graymail from authenticated senders... AI-product newsletters and webinars
+  and not coalesce(beta.attack_score_flash().verdict == "graymail"
+                   and headers.auth_summary.dmarc.pass,
+                   false
+  )
+tags:
+  - "Attack surface reduction"
+  - "Email prompt injection"
+attack_types:
+  - "BEC/Fraud"
+tactics_and_techniques:
+  - "Evasion"
+  - "Social engineering"
+detection_methods:
+  - "Content analysis"
+  - "Natural Language Understanding"
