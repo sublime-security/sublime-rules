@@ -29,14 +29,16 @@ source: |
               and .href_url.domain.root_domain not in (
                 "procore.com",
                 "procoretech.com",
-                "procoregov.com"
+                "procoregov.com",
+                "levelset.com" // payment system for procore
               )
       )
     )
     or any(filter(attachments, .file_type == "pdf"),
            any(file.explode(.),
-               regex.icontains(.scan.strings.raw,
-                               'procore technologies|procore\.com|powered by procore'
+               length(.scan.strings.raw) < 2000
+               and regex.icontains(.scan.strings.raw,
+                                   'procore technologies|procore\.com|powered by procore'
                )
                and any(ml.nlu_classifier(.scan.strings.raw).intents,
                        .name == "cred_theft" and .confidence == "high"
@@ -48,7 +50,8 @@ source: |
                            .domain.root_domain not in (
                              "procore.com",
                              "procoretech.com",
-                             "procoregov.com"
+                             "procoregov.com",
+                             "levelset.com" // payment system for procore
                            )
                    )
            )
@@ -58,8 +61,13 @@ source: |
     sender.email.domain.root_domain in (
       "procore.com",
       "procoretech.com",
-      "procoregov.com"
+      "procoregov.com",
+      "levelset.com" // payment system for procore
     )
+    and coalesce(headers.auth_summary.dmarc.pass, false)
+  )
+  and not (
+    sender.email.domain.root_domain in $high_trust_sender_root_domains
     and coalesce(headers.auth_summary.dmarc.pass, false)
   )
   // negating legit replies/forwards
