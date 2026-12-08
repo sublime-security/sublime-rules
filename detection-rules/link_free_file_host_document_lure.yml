@@ -1,0 +1,28 @@
+name: "Link: Free file host with 'view document' lure"
+description: "Detects inbound emails containing links to free file hosting services where the resulting landing page includes a 'view document' link pointing to an external domain. Emails from highly trusted sender domains are excluded unless they fail or lack DMARC authentication."
+type: "rule"
+severity: "medium"
+source: |
+  type.inbound
+  and any(body.current_thread.links,
+          .href_url.domain.root_domain in $free_file_hosts
+          and any(ml.link_analysis(.).final_dom.links,
+                  strings.icontains(.display_text, 'view document')
+                  and .href_url.domain.valid
+          )
+  )
+  // negate highly trusted sender domains unless they fail DMARC authentication or DMARC is missing
+  and not (
+    sender.email.domain.root_domain in $high_trust_sender_root_domains
+    and coalesce(headers.auth_summary.dmarc.pass, false)
+  ) 
+attack_types:
+  - "Credential Phishing"
+tactics_and_techniques:
+  - "Free file host"
+  - "Social engineering"
+detection_methods:
+  - "URL analysis"
+  - "HTML analysis"
+  - "Header analysis"
+  - "Sender analysis"
