@@ -1032,3 +1032,17 @@ rule pdf_click_to_view_red_lure {
 		uint32be(0) == 0x25504446
 		and $image
 }
+
+rule pdf_blue_view_doc {
+	meta:
+		author      = "kyle eaton"
+		date        = "2026-12-08"
+		description = "PDF matching link location for blue 'view document' lure."
+	strings:
+		$rect  = { 2F 52 65 63 74 20 5B 31 39 33 2E 35 20 35 34 31 2E 33 38 }
+		$title = "/Title (Document Notification)"
+	condition:
+		uint32be(0) == 0x25504446
+		and $rect
+		and $title
+}
