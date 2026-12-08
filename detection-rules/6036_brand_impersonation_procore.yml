@@ -1,0 +1,103 @@
+name: "PR# 6036 - Brand Impersonation: Procore"
+description: "Detects messages containing Procore branding language that do not originate from legitimate Procore domains. This has been observed in phishing campaigns."
+type: "rule"
+severity: "medium"
+source: |
+  type.inbound
+  and (
+    strings.ilike(body.current_thread.text, "*powered by procore*")
+    or 2 of (
+      strings.icontains(body.current_thread.text, 'Procore'),
+      strings.icontains(body.current_thread.text, '6309 Carpinteria Ave'),
+      strings.icontains(body.current_thread.text, 'Carpinteria, CA 93013')
+    )
+    or (
+      regex.imatch(sender.display_name, '.*(?:at|via) procore')
+      and any(body.current_thread.links,
+              .href_url.domain.root_domain in $free_subdomain_hosts
+              or .href_url.domain.root_domain in $url_shorteners
+      )
+    )
+    or (
+      strings.icontains(body.current_thread.text, 'support@procore.com')
+      and any(body.current_thread.links,
+              .parser == "hyperlink"
+              and .href_url.scheme in ("http", "https")
+              and .href_url.domain.root_domain not in (
+                "procore.com",
+                "procoretech.com",
+                "procoregov.com"
+              )
+      )
+    )
+    or any(filter(attachments, .file_type == "pdf"),
+           any(file.explode(.),
+               regex.icontains(.scan.strings.raw,
+                               'procore technologies|procore\.com|powered by procore'
+               )
+               and any(ml.nlu_classifier(.scan.strings.raw).intents,
+                       .name == "cred_theft" and .confidence == "high"
+               )
+           )
+           and any(file.explode(.),
+                   length(.scan.pdf.urls) > 0
+                   and all(.scan.pdf.urls,
+                           .domain.root_domain not in (
+                             "procore.com",
+                             "procoretech.com",
+                             "procoregov.com"
+                           )
+                   )
+           )
+    )
+  )
+  and not (
+    sender.email.domain.root_domain in (
+      "procore.com",
+      "procoretech.com",
+      "procoregov.com"
+    )
+    and coalesce(headers.auth_summary.dmarc.pass, false)
+  )
+  and not (
+    (
+      strings.istarts_with(subject.subject, "RE:")
+      or strings.istarts_with(subject.subject, "FW:")
+      or strings.istarts_with(subject.subject, "FWD:")
+      or regex.imatch(subject.subject,
+                      '(\[[^\]]+\]\s?){0,3}(re|fwd?|automat.*)\s?:.*'
+      )
+      or strings.istarts_with(subject.subject, "Réponse automatique")
+    )
+    and (length(headers.references) > 0 and headers.in_reply_to is not null)
+  )
+  and not (
+    strings.like(sender.email.local_part,
+                 "*postmaster*",
+                 "*mailer-daemon*",
+                 "*administrator*"
+    )
+    and any(attachments,
+            .content_type in (
+              "message/rfc822",
+              "message/delivery-status",
+              "text/calendar"
+            )
+    )
+  )
+attack_types:
+  - "BEC/Fraud"
+  - "Credential Phishing"
+tactics_and_techniques:
+  - "Impersonation: Brand"
+  - "Social engineering"
+detection_methods:
+  - "Content analysis"
+  - "Sender analysis"
+id: "24177cfb-c1be-54be-86a3-79ab2dd71959"
+tags:
+  - created_from_open_prs
+  - rule_status_modified
+  - pr_author_markmsublime
+references:
+  - https://github.com/sublime-security/sublime-rules/pull/6036
