@@ -1,0 +1,36 @@
+name: "PR# 6038 - Link: Free file host archive file"
+description: "Detects inbound messages containing links to free file hosting services where the linked file path ends in a risky archive or disk image extension (such as .tar, .iso, .img, .cab, .ace, or .lha), optionally followed by a /file suffix. Messages from highly trusted sender domains that pass DMARC authentication are excluded from this rule."
+type: "rule"
+severity: "medium"
+source: |
+  type.inbound
+  and any(body.current_thread.links,
+          (
+            .href_url.domain.domain in $free_file_hosts
+            or .href_url.domain.root_domain in $free_file_hosts
+          )
+          and regex.icontains(.href_url.path,
+                              '\.(?:tar|iso|img|cab|gadget|uue|arj|ace|lha|lzh|r00|z)(?:/file)?$'
+          )
+  )
+  // negate highly trusted sender domains unless they fail DMARC authentication
+  and not (
+    sender.email.domain.root_domain in $high_trust_sender_root_domains
+    and coalesce(headers.auth_summary.dmarc.pass, false)
+  )
+attack_types:
+  - "Malware/Ransomware"
+tactics_and_techniques:
+  - "Free file host"
+detection_methods:
+  - "URL analysis"
+  - "Header analysis"
+related_detections:
+  - "attachment_uncommon_compressed.yml"
+id: "86f99f5c-424a-597a-9e7c-55009ec87c44"
+tags:
+  - created_from_open_prs
+  - rule_status_added
+  - pr_author_markmsublime
+references:
+  - https://github.com/sublime-security/sublime-rules/pull/6038
