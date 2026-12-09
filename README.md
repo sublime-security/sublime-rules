@@ -15,6 +15,10 @@ Examples
 - [Credential phishing with JavaScript date tricks](https://github.com/sublime-security/sublime-rules/blob/main/detection-rules/credential_theft_js_date_manipulation.yml)
 - [Calendar invites with the recipient encoded in a link](https://github.com/sublime-security/sublime-rules/blob/main/detection-rules/attachment_ics_rcpt_encoded_fragment.yml)
 
+Community Rule Feeds
+----------
+Browse rule feeds shared by the community under the [`sublime-rules`](https://github.com/topics/sublime-rules) topic.
+
 Contributing
 ----------
 This repo doesn't accept pull requests. See [CONTRIBUTING.md](CONTRIBUTING.md) to report a rule problem or build your own rule feed.
