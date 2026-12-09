@@ -8,17 +8,16 @@ This repo contains open-source rules for [Sublime](https://github.com/sublime-se
 
 Examples
 ----------
-- [HTML smuggling](https://github.com/sublime-security/sublime-rules/search?q=html+smuggling)
-- [VIP / Executive impersonation](https://github.com/search?q=repo%3Asublime-security%2Fsublime-rules+%22vip+impersonation%22&type=code)
-- [Malicious OneNote files](https://github.com/search?q=repo%3Asublime-security%2Fsublime-rules+%22onenote%22&type=code)
-- [Malicious LNK files](https://github.com/sublime-security/sublime-rules/blob/main/detection-rules/attachment_lnk_file_with_embedded_content.yml)
-- [Encrypted zips](https://github.com/sublime-security/sublime-rules/blob/main/detection-rules/attachment_with_encrypted_zip_unsolicited.yml)
+- [Callback scams from FreshBooks](https://github.com/sublime-security/sublime-rules/blob/main/detection-rules/service_abuse_freshbooks_callback.yml)
+- [Reserved domains in the Message-ID header](https://github.com/sublime-security/sublime-rules/blob/main/detection-rules/headers_reserved_domain.yml)
+- [Images split into fragments to evade detection](https://github.com/sublime-security/sublime-rules/blob/main/detection-rules/evasion_fragmented_image_body_shared_cid.yml)
+- [Right-to-left text obfuscation](https://github.com/sublime-security/sublime-rules/blob/main/detection-rules/html_bidi_rtl_override.yml)
+- [Credential phishing with JavaScript date tricks](https://github.com/sublime-security/sublime-rules/blob/main/detection-rules/credential_theft_js_date_manipulation.yml)
+- [Calendar invites with the recipient encoded in a link](https://github.com/sublime-security/sublime-rules/blob/main/detection-rules/attachment_ics_rcpt_encoded_fragment.yml)
 
-Community Rule Feeds
+Contributing
 ----------
-- [DelivrTo](https://github.com/delivr-to/detections)
-- [vector-sec](https://github.com/vector-sec/public-sublime-rules)
-- [amitchell516](https://github.com/aidenmitchell/custom-sublime-rules)
+This repo doesn't accept pull requests. See [CONTRIBUTING.md](CONTRIBUTING.md) to report a rule problem or build your own rule feed.
 
 Learn more
 ----------
