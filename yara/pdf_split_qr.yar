@@ -5,6 +5,7 @@ rule Phishing_PDF_Split_QR_Code_Pair_330
       date = "2026-04-09"
       updated = "2026-04-10"
       description = "PDF containing two 165x330 JPEG images — a vertically split QR code pair"
+      feed_tier = "core"
   strings:
       $header = {25 50 44 46 2d 31 2e}
       // --- PDF object layer ---
@@ -41,6 +42,7 @@ rule Phishing_PDF_Split_QR_Code_Pair_290
       author = "brandon murphy"
       date = "2026-04-10"
       description = "PDF containing two 145x290 JPEG images — a vertically split QR code pair"
+      feed_tier = "core"
   strings:
       $header = {25 50 44 46 2d 31 2e}
       // --- PDF object layer ---
@@ -77,6 +79,7 @@ rule Phishing_PDF_Split_QR_Code_Pair_370
         author = "brandon murphy"
         date = "2026-04-10"
         description = "PDF containing two 185x370 JPEG images — a vertically split QR code pair"
+        feed_tier = "core"
     strings:
         $header = {25 50 44 46 2d 31 2e}
         // --- PDF object layer ---
@@ -113,6 +116,7 @@ rule Phishing_PDF_Split_QR_Code_Pair_410
         author = "brandon murphy"
         date = "2026-04-22"
         description = "PDF containing two 205x410 JPEG images — a vertically split QR code pair"
+        feed_tier = "core"
     strings:
         $header = {25 50 44 46 2d 31 2e}
         // --- PDF object layer ---
@@ -149,6 +153,7 @@ rule Phishing_PDF_Split_QR_Code_Pair_450
         author = "brandon murphy"
         date = "2026-04-22"
         description = "PDF containing two 225x450 JPEG images — a vertically split QR code pair"
+        feed_tier = "core"
     strings:
         $header = {25 50 44 46 2d 31 2e}
         // --- PDF object layer ---
@@ -185,6 +190,7 @@ rule Phishing_PDF_Split_QR_Code_Pair_490
         author = "brandon murphy"
         date = "2026-04-22"
         description = "PDF containing two 245x490 JPEG images — a vertically split QR code pair"
+        feed_tier = "core"
     strings:
         $header = {25 50 44 46 2d 31 2e}
         // --- PDF object layer ---

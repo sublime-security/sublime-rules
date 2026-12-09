@@ -4,6 +4,7 @@ rule WinRAR_CVE_2025_8088 {
           author = "Sublime Security"
           reference_1 = "https://www.welivesecurity.com/en/eset-research/update-winrar-tools-now-romcom-and-others-exploiting-zero-day-vulnerability/"
           reference_2 = "https://www.rarlab.com/technote.htm" 
+          feed_tier = "core"
 
       strings:
           // RAR5 signature

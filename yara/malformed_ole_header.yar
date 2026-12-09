@@ -4,6 +4,7 @@ rule MALFORMED_OLE_HEADER
         description = "Detects files starting with PK but not PK\\x03\\x04, while containing PK\\x03\\x04 later in the file."
         author = "Aiden Mitchell"
         created = "2024-11-25"
+        feed_tier = "core"
         
     strings:
         $pk_start = { 50 4B }

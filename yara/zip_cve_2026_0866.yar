@@ -4,6 +4,7 @@ rule zip_cve_2026_0866
         author = "kyle eaton"
         description = "match zip files with STORE compression method that have mismatched compressed/uncompressed sizes. CVE-2026-0866"
         reference = "https://github.com/bombadil-systems/zombie-zip"
+        feed_tier = "core"
     strings:
         $pklfh = {50 4b 03 04}
         $pkeocd = {50 4b 05 06}

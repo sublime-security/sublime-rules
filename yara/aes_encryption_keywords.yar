@@ -4,6 +4,7 @@ rule aes_encryption_keywords {
     author = "Sublime Security"
     severity = "low"
     reference = "AES-256-CBC with HMAC-SHA-256 implementation in MS Office files"
+    feed_tier = "core"
   
   strings:
     // AES Encryption indicators

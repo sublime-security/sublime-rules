@@ -4,6 +4,7 @@ rule zipline_delivery_telekom {
 		date        = "2026-06-18"
 		ref = "https://github.security.telekom.com/2026/06/ZipLine-linked-spearphishing-campaign.html"
 		description = "zip file with one double extension (docx.lnk) and two docx lures per the ref campaign"
+		feed_tier = "core"
 	strings:
 		$pklfh = { 50 4b 03 04 }
 		$ext   = ".docx.lnk"
@@ -24,6 +25,7 @@ rule zip_smuggler_default {
 		ref      = "https://github.com/Octoberfest7/zip_smuggling"
 		date        = "2026-06-22"
 		description = "zip file with the default 'egghunt' value 0x55555555 after the file bytes of a PKLFH. s/o @ffforward"
+		feed_tier = "core"
 	strings:
 		$pklfh = { 50 4b 03 04 }
 		$ext   = ".lnk"
@@ -47,6 +49,7 @@ rule zip_office_bin_dll {
 		date        = "2026-07-16"
 		updated     = "2026-08-19"
         description = "Matching zip files that include the crc32 and file size of a known office binary and an unknown DLL"
+        feed_tier = "core"
 	strings:
 		$pklfh = { 50 4b 03 04 }
 		$dll   = ".dll"
@@ -72,6 +75,7 @@ rule zip_pklfh_cd_mismatch_fname {
         author      = "kyle eaton"
         date        = "2026-08-18"
         description = "zip file with a mismatch file name between the local file header and the central directory entry"
+        feed_tier = "core"
     strings:
         $pklfh = { 50 4B 03 04 }
         $pkcd  = { 50 4B 01 02 }

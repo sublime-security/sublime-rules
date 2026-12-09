@@ -2,6 +2,7 @@ rule HTML_EXCESSIVE_PADDING {
     meta:
         author = "Aiden Mitchell"
         date = "2023-06-21"
+        feed_tier = "core"
 
     strings:
         $breaks = /(\r\n){150,}|\n{150,}/

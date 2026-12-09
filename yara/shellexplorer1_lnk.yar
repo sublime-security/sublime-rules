@@ -1,5 +1,7 @@
 rule ShellExplorer1_LNK_OLE
 {
+    meta:
+        feed_tier = "core"
     strings:
         $ole_magic = { D0 CF 11 E0 A1 B1 1A E1 }
 
@@ -17,6 +19,8 @@ rule ShellExplorer1_LNK_OLE
 
 rule ShellExplorer1_LNK_RTF
 {
+    meta:
+        feed_tier = "core"
     strings:
         $rtf_magic = "{\\rt" ascii
 
