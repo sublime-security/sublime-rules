@@ -18,12 +18,58 @@ source: |
               or .href_url.domain.root_domain in $url_shorteners
       )
     )
+    or (
+      strings.icontains(body.current_thread.text, 'support@procore.com')
+      and regex.icontains(body.current_thread.text,
+                          'email address is unmonitored|do not reply'
+      )
+      and any(body.current_thread.links,
+              .parser == "hyperlink"
+              and .href_url.scheme in ("http", "https")
+              and .href_url.domain.root_domain not in (
+                "procore.com",
+                "procoretech.com",
+                "procoregov.com",
+                "levelset.com" // payment system for procore
+              )
+      )
+    )
+    or any(filter(attachments, .file_type == "pdf"),
+           any(file.explode(.),
+               length(.scan.strings.raw) < 2000
+               and regex.icontains(.scan.strings.raw,
+                                   'procore technologies|procore\.com|powered by procore'
+               )
+               and any(ml.nlu_classifier(.scan.strings.raw).intents,
+                       .name == "cred_theft" and .confidence == "high"
+               )
+           )
+           and any(file.explode(.),
+                   length(.scan.pdf.urls) > 0
+                   and all(.scan.pdf.urls,
+                           .domain.root_domain not in (
+                             "procore.com",
+                             "procoretech.com",
+                             "procoregov.com",
+                             "levelset.com" // payment system for procore
+                           )
+                   )
+           )
+    )
   )
   and not (
-    sender.email.domain.root_domain in ("procore.com", "procoretech.com")
+    sender.email.domain.root_domain in (
+      "procore.com",
+      "procoretech.com",
+      "procoregov.com",
+      "levelset.com" // payment system for procore
+    )
     and coalesce(headers.auth_summary.dmarc.pass, false)
   )
-  
+  and not (
+    sender.email.domain.root_domain in $high_trust_sender_root_domains
+    and coalesce(headers.auth_summary.dmarc.pass, false)
+  )
   // negating legit replies/forwards
   and not (
     (
