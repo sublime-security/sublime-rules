@@ -4,7 +4,18 @@ type: "rule"
 severity: "medium"
 source: |
   length(body.links) < 10
-  and length(body.current_thread.text) < 2000
+  and (
+    length(body.current_thread.text) < 2000
+    or (
+      length(body.current_thread.text) < 3000
+      and not any(ml.nlu_classifier(body.current_thread.text).topics,
+                  .name in (
+                    "Events and Webinars",
+                    "Professional and Career Development"
+                  )
+      )
+    )
+  )
   and (
     // body detection
     // be sure to update the attachment detection regexes too!
@@ -23,7 +34,7 @@ source: |
                            // strong indicators for generalized instrument
                            '(?:piano|keyboard)\s*[^\r\n]{0,50}(?:available|sale|rehome|gift)'
         )
-        // Violins & Orchestral 
+        // Violins & Orchestral
         or regex.icontains(body.current_thread.text,
                            '(?:Stradivarius|Guarneri|Yamaha|Stentor|Eastman|Cremona|Cecilio|Mendini)\s*[^\r\n]{0,50}(violin|viola|cello|celli)',
         )
@@ -107,7 +118,7 @@ source: |
                            'who (?:will|would|might) appreciate',
         )
         or (
-          // there's an email in the body 
+          // there's an email in the body
           any(regex.extract(body.current_thread.text,
                             "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"
               ),
@@ -149,7 +160,7 @@ source: |
                                // strong indicators for generalized instrument
                                '(?:piano|keyboard)\s*[^\r\n]{0,50}(?:available|sale|rehome|gift)'
             )
-            // Violins & Orchestral 
+            // Violins & Orchestral
             or regex.icontains(file.parse_text(.).text,
                                '(?:Stradivarius|Guarneri|Yamaha|Stentor|Eastman|Cremona|Cecilio|Mendini)\s*[^\r\n]{0,50}(violin|viola|cello|celli)',
             )
@@ -229,7 +240,7 @@ source: |
                                '(?:any|some)one[^\r\n]{0,20}(is|will|would|might be)[^\r\n]{0,20}interested',
                                'who (?:will|would|might) appreciate',
             )
-            // there's an email in the body 
+            // there's an email in the body
             or any(regex.extract(file.parse_text(.).text,
                                  "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"
                    ),
@@ -265,7 +276,7 @@ source: |
   )
   and not sender.email.domain.root_domain in (
     'ridleyacademy.com', // person provides piano lessons and offers to give a Roland baby-grand away
-    'mountainpiano.com' // legitimate piano moving company in Denver 
+    'mountainpiano.com' // legitimate piano moving company in Denver
   )
 attack_types:
   - "BEC/Fraud"
