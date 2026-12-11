@@ -6,7 +6,19 @@ severity: "medium"
 source: |
   type.inbound
   // detect generic greetings
-  and length(body.current_thread.text) <= 20
+  and (
+    length(body.current_thread.text) <= 20
+    or (
+      any(body.current_thread.links,
+          strings.icontains(.href_url.url, 'unsubscribe')
+      )
+      and any(regex.iextract(body.current_thread.text,
+                             '^(?P<pre>[\s\S]*?)(?:to unsubscribe|$)'
+              ),
+              length(.named_groups["pre"]) <= 20
+      )
+    )
+  )
   and (
     length(subject.base) <= 15
     // tighter scoped tactics
@@ -63,10 +75,9 @@ source: |
       )
     )
   )
-  // no attachments or links
+  // no attachments or links, excluding mailto links
   and length(attachments) == 0
-  and length(body.current_thread.links) == 0
-  
+  and length(filter(body.current_thread.links, .href_url.scheme != "mailto")) == 0
   // not where the sender and mailbox display_anames indicate this might be a personal email --> work email
   // impersonation is covered by other core feed rules
   and not (
@@ -99,7 +110,7 @@ source: |
   )
   
 tags:
- - "Attack surface reduction"
+  - "Attack surface reduction"
 attack_types:
   - "BEC/Fraud"
   - "Callback Phishing"
