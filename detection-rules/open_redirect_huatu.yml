@@ -1,0 +1,27 @@
+name: "Open redirect: v.huatu.com"
+description: "Detects inbound messages containing links through v.huatu.com where an embedded URL query parameter redirects to a different, externally-controlled domain. This open redirect technique is commonly used to disguise malicious destination URLs behind a trusted-looking domain. The rule excludes messages from highly trusted sender domains that pass DMARC authentication."
+type: "rule"
+severity: "medium"
+source: |
+  type.inbound
+  and any(body.links,
+          .href_url.domain.domain == "v.huatu.com"
+          and strings.istarts_with(.href_url.path, '/')
+          and any(.href_url.query_params_decoded['url'],
+                  strings.parse_url(.).domain.valid
+                  and strings.parse_url(.).domain.root_domain != ..href_url.domain.root_domain
+          )
+  )
+  
+  // negate highly trusted sender domains unless they fail DMARC authentication
+  and not (
+    sender.email.domain.root_domain in $high_trust_sender_root_domains
+    and coalesce(headers.auth_summary.dmarc.pass, false)
+  )
+  
+attack_types:
+  - "Credential Phishing"
+tactics_and_techniques:
+  - "Open redirect"
+detection_methods:
+  - "URL analysis"
