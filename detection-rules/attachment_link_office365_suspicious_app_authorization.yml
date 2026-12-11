@@ -21,12 +21,19 @@ source: |
                       )
                     )
                     and (
-                      strings.ilike(.query_params,
-                                    '*offline_access*',
-                                    '*.readwrite*',
-                                    '*.read*',
-                                    '*ctx=*',
-                                    '*prompt=none*'
+                      any(keys(.query_params_decoded),
+                          (
+                            . =~ 'prompt'
+                            and any(..query_params_decoded[.], . =~ 'none')
+                          )
+                          or . =~ 'ctx'
+                          or any(..query_params_decoded[.],
+                                 strings.ilike(.,
+                                               '*offline_access*',
+                                               '*.readwrite*',
+                                               '*.read*',
+                                 )
+                          )
                       )
                       or (
                         strings.icontains(.path, '/common/reprocess')
