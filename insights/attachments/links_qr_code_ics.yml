@@ -1,0 +1,23 @@
+name: "QR code link in calendar invite description"
+type: "query"
+source: |
+  distinct(flatten(map(filter(attachments,
+                              .file_type == "ics"
+                              or .file_extension == "ics"
+                              or .content_type in (
+                                "application/ics",
+                                "text/calendar"
+                              )
+                       ),
+                       // QR codes render from the description HTML in the ICS file
+                       map(beta.file.parse_ics(.).events,
+                           map(beta.scan_qr(file.html_screenshot(.description_html
+                                            )
+                               ).items,
+                               .url.url
+                           )
+                       )
+                   )
+           )
+  )
+severity: "medium"
