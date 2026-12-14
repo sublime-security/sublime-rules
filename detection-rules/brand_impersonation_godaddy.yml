@@ -8,12 +8,21 @@ source: |
     strings.icontains(sender.display_name, 'godaddy')
     or strings.ilevenshtein(sender.display_name, 'godaddy') <= 1
     or strings.icontains(sender.email.domain.domain, 'godaddy')
+    or (
+      any(ml.nlu_classifier(body.current_thread.text).entities,
+          .name == "sender" and strings.icontains(.text, 'godaddy')
+      )
+      and any(ml.nlu_classifier(body.current_thread.text).intents,
+              .name == "cred_theft" and .confidence != "low"
+      )
+    )
   )
   and not (
     sender.email.domain.root_domain in (
       "godaddy.com",
       "registry.godaddy",
-      "sucuri.net"
+      "sucuri.net",
+      "brandsight.com"
     )
     and coalesce(headers.auth_summary.dmarc.pass, false)
   )
