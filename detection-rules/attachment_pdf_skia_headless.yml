@@ -1,5 +1,5 @@
 name: "Attachment: PDF with suspicious HeadlessChrome metadata"
-description: "Detects PDF attachments created by HeadlessChrome with suspicious characteristics, including MD5-formatted HTML filenames or blank titles with Windows Skia/PDF producer, excluding legitimate Google Docs files."
+description: "Detects single-page PDF attachments created by HeadlessChrome with suspicious characteristics: an MD5-formatted HTML filename as the title, or a Windows Skia/PDF producer combined with a blank title, credential theft or BEC language in the message body, or credential theft or BEC language in the PDF itself when the message body is short or only a disclaimer. Excludes legitimate Google Docs files."
 type: "rule"
 severity: "medium"
 source: |
@@ -9,32 +9,51 @@ source: |
           and beta.parse_exif(.).page_count == 1
           and (
             // MD5 filename, 32 hex chars and .html
-            (
-              regex.imatch(beta.parse_exif(.).title, '^[a-f0-9]{32}\.html$')
-              or 
-              // about:blank and Windows HeadlessChrome
-              (
+            regex.imatch(beta.parse_exif(.).title, '^[a-f0-9]{32}\.html$')
+            // Windows HeadlessChrome
+            or (
+              strings.istarts_with(beta.parse_exif(.).producer, "Skia/PDF")
+              and strings.icontains(beta.parse_exif(.).creator, "Windows")
+              and (
                 beta.parse_exif(.).title == "about:blank"
-                and strings.istarts_with(beta.parse_exif(.).producer, "Skia/PDF")
-                and strings.icontains(beta.parse_exif(.).creator, "Windows")
-              )
-              // cred theft intents on the message and Windows Headless Chrome
-              or (
-                any(ml.nlu_classifier(body.current_thread.text).intents,
-                    .name in ("bec", "cred_theft") and .confidence != "low"
+                // cred theft/bec intents on the message
+                or any(ml.nlu_classifier(body.current_thread.text).intents,
+                       .name in ("bec", "cred_theft") and .confidence != "low"
                 )
-                and strings.istarts_with(beta.parse_exif(.).producer, "Skia/PDF")
-                and strings.icontains(beta.parse_exif(.).creator, "Windows")
+                // cred theft/bec language inside the PDF when the message body is too short for NLU
+                or (
+                  (
+                    body.current_thread.text is null
+                    or length(body.current_thread.text) <= 400
+                    // short message followed by a disclaimer
+                    or any(map(filter(ml.nlu_classifier(body.current_thread.text).entities,
+                                      .name == "disclaimer"
+                               ),
+                               .text
+                           ),
+                           (length(body.current_thread.text) - length(.)) <= 400
+                    )
+                  )
+                  and any(file.explode(.),
+                          any(ml.nlu_classifier(.scan.ocr.raw).intents,
+                              .name in ("bec", "cred_theft")
+                              and .confidence != "low"
+                          )
+                  )
+                )
               )
             )
-            and not strings.icontains(beta.parse_exif(.).producer, "Google Docs")
           )
+          // negate google docs
+          and not strings.icontains(beta.parse_exif(.).producer, "Google Docs")
   )
+
+  // sender negations
   and not (
     sender.email.domain.root_domain in (
-      "guardtek.net",
-      "gominis.com",
       "aglgroup.com",
+      "gominis.com",
+      "guardtek.net",
       "truckerzoom.com"
     )
     and coalesce(headers.auth_summary.dmarc.pass, false)
@@ -43,6 +62,7 @@ source: |
 tags:
   - "Attack surface reduction"
 attack_types:
+  - "BEC/Fraud"
   - "Credential Phishing"
   - "Malware/Ransomware"
 tactics_and_techniques:
@@ -51,5 +71,7 @@ tactics_and_techniques:
 detection_methods:
   - "File analysis"
   - "Exif analysis"
+  - "Natural Language Understanding"
+  - "Optical Character Recognition"
 feed_tier: core
 id: "eda99b1d-5639-57a0-860e-2d55b7f3b84f"
