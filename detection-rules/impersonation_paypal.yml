@@ -13,6 +13,9 @@ source: |
                             'paypal'
     ) <= 1
     or strings.ilike(strings.replace_confusables(sender.display_name), '*paypal*')
+    or regex.icontains(strings.replace_confusables(sender.display_name),
+                       'p\s*a\s*y\s*p\s*a\s*l'
+    )
     or strings.icontains(body.current_thread.text, "paypal account services")
     or regex.icontains(body.current_thread.text,
                        'secure[-\._]?pay[-\._]?pal',
@@ -61,14 +64,26 @@ source: |
     or (
       any(ml.logo_detect(file.message_screenshot()).brands, .name == "PayPal")
       and strings.ilike(body.current_thread.text, "*PayPal*")
-      and strings.ilike(body.current_thread.text,
-                        "*invoice*",
-                        "*transaction*",
-                        "*bitcoin*",
-                        "*dear customer*",
-                        "*suspicious activity*",
-                        "*contact support*",
-                        "*helpdesk*"
+      and (
+        strings.ilike(body.current_thread.text,
+                      "*invoice*",
+                      "*transaction*",
+                      "*bitcoin*",
+                      "*dear customer*",
+                      "*suspicious activity*",
+                      "*contact support*",
+                      "*helpdesk*"
+        )
+        or (
+          length(body.previous_threads) == 0
+          and length(body.current_thread.links) > 0
+          and not any(body.current_thread.links,
+                      .href_url.domain.root_domain == sender.email.domain.root_domain
+          )
+          and any(ml.nlu_classifier(body.current_thread.text).intents,
+                  .name == "cred_theft" and .confidence == "high"
+          )
+        )
       )
     )
   )
@@ -114,7 +129,6 @@ source: |
   )
   // negate paypal.co.br explicitly, this cannot be part of the root_domain set above as it uses the PSL (Public suffix list) for parsing and co.br is not a recognized public suffix.
   and sender.email.domain.domain not in~ ('paypal.co.br')
-  
   // negate highly trusted sender domains unless they fail DMARC authentication
   and not (
     sender.email.domain.root_domain in $high_trust_sender_root_domains
