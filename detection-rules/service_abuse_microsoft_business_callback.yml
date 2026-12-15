@@ -1,0 +1,22 @@
+name: "Service abuse: Microsoft business listing invite with callback scam content"
+description: "Detects legitimate notification emails from Microsoft's business profile system (bp-norep@microsoft.com) where the business listing name embedded in the invitation has been abused to contain callback scam language. The rule extracts the listing name from the invitation text and uses an NLU classifier to identify callback scam intent, flagging cases where attackers exploit Microsoft's business listing invite feature to deliver scam content through a trusted sender."
+type: "rule"
+severity: "medium"
+source: |
+  type.inbound
+  and sender.email.email == "bp-norep@microsoft.com"
+  and any(regex.iextract(body.current_thread.text,
+                         'invited you to manage this business listing\.\n(?P<listing>[\s\S]+?)\nAccept invitation'
+          ),
+          any(ml.nlu_classifier(.named_groups['listing']).intents,
+              .name == "callback_scam"
+          )
+  )
+attack_types:
+  - "Callback Phishing"
+tactics_and_techniques:
+  - "Social engineering"
+detection_methods:
+  - "Natural Language Understanding"
+  - "Content analysis"
+  - "Sender analysis"
