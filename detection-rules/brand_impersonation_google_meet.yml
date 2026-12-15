@@ -11,6 +11,19 @@ source: |
           )
           and not strings.contains(.href_url.domain.domain, "meet.google.com")
   )
+  // account for mimecast rewrites
+  and not any(body.current_thread.links,
+              .href_url.domain.domain == "meet.google.com"
+              or (
+                .href_url.domain.root_domain in (
+                  "mimecastprotect.com",
+                  "mimecast.com"
+                )
+                and any(.href_url.query_params_decoded["domain"],
+                        strings.parse_domain(.).domain == "meet.google.com"
+                )
+              )
+  )
   and (
     // finding the logo tag in the html
     any(html.xpath(body.html, '//img[@alt="[Optional Logo]"]').nodes,
@@ -19,22 +32,46 @@ source: |
     or any(html.xpath(body.html, '//img[@alt="Google Meet"]').nodes,
            .raw is not null
     )
-    // OR find the green button
-    or any(html.xpath(body.html, '//a[contains(@style, "rgb(52,168,83)")]').nodes,
-           .display_text == "Join with Google Meet"
+    // OR find the green or blue button
+    or any(html.xpath(body.html,
+                      '//a[contains(translate(@style, " ", ""), "rgb(52,168,83)") or .//td[contains(translate(@style, "ABCDEF ", "abcdef"), "#1a73e8") or contains(translate(@style, " ", ""), "rgb(26,115,232)")]]'
+           ).nodes,
+           strings.icontains(.display_text, "Join with Google Meet")
     )
   )
-  // finding the "Guests"/"Join by phone" tables NOT being present in the message is a good way to filter out the legit messages.
-  and length(html.xpath(body.html,
+  and (
+    (
+      // finding the "Guests"/"Join by phone" tables NOT being present in the message is a good way to filter out the legit messages.
+      length(html.xpath(body.html,
                         '//table/tbody/tr/td/h2[contains(@style, "color:rgb(60,64,67)")]'
              ).nodes
-  ) == 0
-  // we're filtering out some more "generic" table heading for google meets with this one
-  and not any(distinct(map(html.xpath(body.html, '//table//h2').nodes,
-                           .inner_text
-                       )
-              ),
-              . in ("Meeting link", "Join by phone", "Guests")
+      ) == 0
+      // we're filtering out some more "generic" table heading for google meets with this one
+      and not any(distinct(map(html.xpath(body.html, '//table//h2').nodes,
+                               .inner_text
+                           )
+                  ),
+                  . in ("Meeting link", "Join by phone", "Guests")
+      )
+    )
+    // not sent by Google Calendar
+    or not (
+      regex.imatch(headers.message_id, '<calendar-[0-9a-f-]+@google\.com>')
+      or any(attachments,
+             (
+               .file_type == "ics"
+               or .file_extension == "ics"
+               or .content_type in ("application/ics", "text/calendar")
+             )
+             //
+             // This rule makes use of a beta feature and is subject to change without notice
+             // using the beta feature in custom rules is not suggested until it has been formally released
+             //
+             and strings.istarts_with(beta.file.parse_ics(.).product_id,
+                                      "-//Google Inc//Google Calendar"
+             )
+      )
+    )
   )
 attack_types:
   - "Credential Phishing"
@@ -43,6 +80,9 @@ tactics_and_techniques:
   - "Social engineering"
 detection_methods:
   - "Content analysis"
+  - "File analysis"
+  - "Header analysis"
+  - "HTML analysis"
   - "URL analysis"
 feed_tier: core
 id: "d488d85a-fb02-5b40-a902-03ba0784ad35"
