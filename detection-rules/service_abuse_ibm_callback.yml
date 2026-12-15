@@ -4,9 +4,26 @@ type: "rule"
 severity: "medium"
 source: |
   type.inbound
-  and sender.email.email == "ibmsupportnoreply@us.ibm.com"
-  and any(ml.nlu_classifier(body.current_thread.text).intents,
-          .name == "callback_scam" and .confidence != "low"
+  and (
+    (
+      sender.email.email == "ibmsupportnoreply@us.ibm.com"
+      and any(ml.nlu_classifier(body.current_thread.text).intents,
+              .name == "callback_scam" and .confidence != "low"
+      )
+    )
+    or (
+      sender.email.email == "support@ecurep.ibm.com"
+      and any(regex.iextract(body.current_thread.text,
+                             'Case Title\n(?P<case>[\s\S]+?)\n(?:IBM Support Commented|Product - )'
+              ),
+              regex.icontains(.named_groups['case'],
+                              '\+?1?[\s.-]*\(?[0-9]{3}\)?[\s.-]*[0-9]{3}[\s.-]*[0-9]{4}'
+              )
+              and any(ml.nlu_classifier(.named_groups['case']).intents,
+                      .name == "callback_scam"
+              )
+      )
+    )
   )
 attack_types:
   - "Callback Phishing"
