@@ -12,6 +12,13 @@ source: |
     sender.display_name in~ $org_display_names
     or any($org_display_names, strings.istarts_with(., sender.display_name))
     or subject.base in~ $org_display_names
+    or (
+      sender.email.domain.root_domain in $free_email_providers
+      and any(ml.nlu_classifier(body.current_thread.text).intents, .name == "bec")
+      and regex.icontains(body.current_thread.text,
+                          '\b(?:chang|updat|modif|switch|new)\w*.{0,40}(?:bank|deposit|checking|account|\bach\b)'
+      )
+    )
   )
   and length(attachments) == 0
   and length(body.links) < 10
@@ -33,7 +40,7 @@ source: |
   )
   and 1 of (
     regex.icontains(body.current_thread.text,
-                    '(?:p[aá]y\s?(?:ro[lI]{2}|check|date|day)|direct deposit|(?:acct|account) rephrase|paid.{0,50}problems|\bACH\b|\bd\.?d\.?\b|gehalt|salario|salary|employee self[-\s]?service|\bESS\b.{0,30}(?:portal|access|log[-\s]?in)|access.{0,30}(?:HR|employee).{0,30}portal)'
+                    '(?:p[aá]y\s?(?:ro[lI]{2}|check|date|day|period|cycle)|direct deposit|(?:acct|account) rephrase|paid.{0,50}problems|\bACH\b|\bd\.?d\.?\b|gehalt|salario|salary|employee self[-\s]?service|\bESS\b.{0,30}(?:portal|access|log[-\s]?in)|access.{0,30}(?:HR|employee).{0,30}portal)'
     ),
     regex.icontains(subject.subject,
                     '(?:pay\s?(?:roll|check|date|day)|direct deposit|(?:acct|account) rephrase|paid.{0,50}problems|\bACH\b|\bd\.?d\.?\b|gehalt|salario|salary|employee self[-\s]?service|\bESS\b.{0,15}portal)'
@@ -86,14 +93,13 @@ source: |
     length(recipients.to) == 1
     and sender.email.domain.valid
     and all(headers.reply_to, .email.email == sender.email.email)
-    and sender.display_name == mailbox.display_name
+    and coalesce(sender.display_name == mailbox.display_name, false)
   )
   
   // topic negations
   and not any(ml.nlu_classifier(body.current_thread.text).topics,
               .name == "Advertising and Promotions"
   )
-
 attack_types:
   - "BEC/Fraud"
 tactics_and_techniques:
