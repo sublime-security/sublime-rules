@@ -5,8 +5,20 @@ severity: "medium"
 source: |
   type.inbound
   and all(recipients.to, .email.domain.domain == "groups.outlook.com")
-  and any(ml.nlu_classifier(body.current_thread.text).intents,
-          .name == "callback_scam" and .confidence != "low"
+  and (
+    any(ml.nlu_classifier(body.current_thread.text).intents,
+        .name == "callback_scam" and .confidence != "low"
+    )
+    or (
+      // phone number regex
+      regex.icontains(body.current_thread.text,
+                      '\+?([ilo0-9]{1}.)?\(?[ilo0-9]{3}?\)?.[ilo0-9]{3}.?[ilo0-9]{4}',
+                      '\+?([ilo0-9]{1,2})?\s?\(?\d{3}\)?[\s\.\-⋅]{0,5}[ilo0-9]{3}[\s\.\-⋅]{0,5}[ilo0-9]{4}'
+      )
+      and any(recipients.to,
+              strings.icontains(body.current_thread.text, .email.local_part)
+      )
+    )
   )
   and not (
     length(recipients.to) == 0 or all(recipients.to, .email.domain.valid == false)
