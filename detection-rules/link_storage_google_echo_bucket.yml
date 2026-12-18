@@ -6,14 +6,32 @@ source: |
   type.inbound
   and any(body.links,
           .href_url.domain.domain == "storage.googleapis.com"
-          and regex.match(.href_url.path, '/[^/]+/[^/]+\.html')
-          and strings.starts_with(.href_url.path,
-                                  strings.concat('/',
-                                                 regex.extract(.href_url.path,
-                                                               '^/[^/]+/(?P<o>[^/]+)\.html$'
-                                                 )[0].named_groups["o"],
-                                                 '/'
-                                  )
+          and (
+            (
+              regex.match(.href_url.path, '/[^/]+/[^/]+\.html')
+              and strings.starts_with(.href_url.path,
+                                      strings.concat('/',
+                                                     regex.extract(.href_url.path,
+                                                                   '^/[^/]+/(?P<o>[^/]+)\.html$'
+                                                     )[0].named_groups["o"],
+                                                     '/'
+                                      )
+              )
+            )
+            // object is within 2 edits of the bucket name, or same bucket name twice
+            or any(regex.extract(.href_url.path,
+                                 '^/(?P<b>[^/]+)/(?P<o>[^/]+)\.html$'
+                   ),
+                   (
+                     length(.named_groups["b"]) >= 6
+                     and strings.ilevenshtein(.named_groups["o"],
+                                              .named_groups["b"]
+                     ) <= 2
+                   )
+                   or .named_groups["o"] == strings.concat(.named_groups["b"],
+                                                           .named_groups["b"]
+                   )
+            )
           )
   )
 attack_types:
