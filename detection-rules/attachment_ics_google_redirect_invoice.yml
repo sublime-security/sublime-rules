@@ -13,10 +13,23 @@ source: |
                               'LOCATION[^:]*:.{1,300}google\.com/url'
           )
   )
-  and any(ml.nlu_classifier(body.current_thread.text).topics,
-          .name == "Request to View Invoice" and .confidence == "high"
+  and (
+    any(ml.nlu_classifier(body.current_thread.text).topics,
+        .name == "Request to View Invoice" and .confidence == "high"
+    )
+    //
+    // This rule makes use of a beta feature and is subject to change without notice
+    // using the beta feature in custom rules is not suggested until it has been formally released
+    //
+    // check the attached ICS description's NLU as well.
+    or any(attachments,
+           any(beta.file.parse_ics(.).events,
+               any(ml.nlu_classifier(.description).topics,
+                   .name == "Request to View Invoice" and .confidence == "high"
+               )
+           )
+    )
   )
-
 attack_types:
   - "Credential Phishing"
   - "BEC/Fraud"
