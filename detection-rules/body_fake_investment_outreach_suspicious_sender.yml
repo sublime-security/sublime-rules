@@ -2,12 +2,13 @@ name: "BEC/Fraud: Fake investment outreach from suspicious senders"
 description: |
   Detects unsolicited investment/funding outreach emails from suspicious senders.
   Targets mass-mailed spam campaigns offering business funding, capital allocation,
-  and family office outreach.
+  and family office outreach, including follow-ups that carry the pitch only in the
+  quoted earlier messages.
 type: "rule"
 severity: "medium"
 source: |
   type.inbound
-  // subject contains investment language
+  // investment language in the subject, current thread or quoted thread
   and (
     strings.istarts_with(subject.base,
                          'acquisition opportunity',
@@ -23,6 +24,9 @@ source: |
                            '(?:finding|looking for).{1,15}\b(?:manag(?:ing|ement))?\b.firm'
            )
     )
+    // drip follow-ups... the current thread is a one-line nudge and the
+    // pitch only lives in the earlier touches quoted below it
+    or any(body.previous_threads, regex.icontains(.text, 'family.?office'))
   )
   // financial body content
   and (
@@ -90,6 +94,7 @@ source: |
 tags:
   - "Attack surface reduction"
 attack_types:
+  - "Spam"
   - "BEC/Fraud"
 tactics_and_techniques:
   - "Social engineering"
