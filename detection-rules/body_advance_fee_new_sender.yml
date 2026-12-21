@@ -3,7 +3,7 @@ description: |
   Advance Fee Fraud (AFF) is a type of BEC/Fraud involving upfront fees for promised
   future returns, such as lottery scams, inheritance payouts, and investment opportunities.
   This rule identifies messages from Freemail domains or suspicious TLDS, including those
-  with suspicious reply-to addresses. It utilizes Natural Language Understanding to detect
+  with suspicious reply-to addresses or an in-body request to reply to a different-domain address. It utilizes Natural Language Understanding to detect
   AFF language in their contents.
 type: "rule"
 severity: "medium"
@@ -31,6 +31,15 @@ source: |
       length(recipients.to) == 0
       and any(headers.reply_to,
               .email.domain.root_domain != sender.email.domain.root_domain
+      )
+    )
+    or (
+      regex.icontains(body.current_thread.text,
+                      '(?:forward|send|direct) (?:your|all) (?:reply|response)s? to'
+      )
+      and any(body.current_thread.links,
+              .href_url.scheme == "mailto"
+              and strings.parse_email(.display_text).domain.root_domain != sender.email.domain.root_domain
       )
     )
   )
