@@ -7,6 +7,7 @@ source: |
   and not subject.is_reply
   and not subject.is_forward
   and 2 of (
+    strings.icontains(subject.subject, "Statement of Information"),
     strings.icontains(body.current_thread.text, "Statement of Information"),
     strings.icontains(body.current_thread.text, "Secretary of State"),
     regex.icontains(body.current_thread.text, 'filing (?:is )?overdue'),
@@ -15,10 +16,20 @@ source: |
   )
   and any(body.current_thread.links,
           .href_url.domain.root_domain in $free_subdomain_hosts
+          or (
+            strings.icontains(.href_url.domain.root_domain, "bizfile")
+            and .href_url.domain.tld != "gov"
+          )
   )
-  and any(ml.nlu_classifier(body.current_thread.text).intents,
-          .name == "cred_theft" and .confidence == "high"
+  and (
+    any(ml.nlu_classifier(body.current_thread.text).intents,
+        .name == "cred_theft" and .confidence == "high"
+    )
+    or any(ml.nlu_classifier(body.current_thread.text).topics,
+           .name == "Financial Communications" and .confidence == "high"
+    )
   )
+  
   // negate highly trusted sender domains unless they fail DMARC authentication
   and not (
     sender.email.domain.root_domain in $high_trust_sender_root_domains
