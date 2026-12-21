@@ -1,5 +1,5 @@
 name: "Brand impersonation: Squarespace"
-description: "Detects impersonation of Squarespace through sender display name or subject line similarity, where the sender is not from legitimate Squarespace domains or fails authentication checks."
+description: "Detects impersonation of Squarespace through sender display name or subject line similarity, or a Squarespace copyright footer alongside non-Squarespace links, where the sender is not from legitimate Squarespace domains or fails authentication checks."
 type: "rule"
 severity: "medium"
 source: |
@@ -13,6 +13,17 @@ source: |
                        's\x{206E}+q\x{206E}+u\x{206E}+a\x{206E}+r\x{206E}+e\x{206E}+s\x{206E}+p\x{206E}+a\x{206E}+c\x{206E}+e'
     )
     or regex.imatch(sender.display_name, 'square[-\s]?space.*')
+    or (
+      regex.icontains(body.current_thread.text, '©\s*\d{4}\s*squarespace')
+      and any(body.current_thread.links,
+              .href_url.domain.root_domain not in (
+                "squarespace.com",
+                "squarespace.info",
+                "sqsp.com",
+                "sqspcdn.com"
+              )
+      )
+    )
   )
   // and the sender is not in org_domains or from Squarespace domains and passes auth
   and not (
