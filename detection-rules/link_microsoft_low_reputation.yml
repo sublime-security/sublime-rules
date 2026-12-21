@@ -72,7 +72,19 @@ source: |
  )
  
  // not a reply
- and (length(headers.references) == 0 or headers.in_reply_to is null)
+ and (
+   length(headers.references) == 0
+   or headers.in_reply_to is null
+   // unless the body has high cred theft intent
+   or (
+     any(ml.nlu_classifier(body.current_thread.text).intents,
+         .name == "cred_theft" and .confidence == "high"
+     )
+     and any(body.current_thread.links,
+             .display_url.domain.root_domain == "microsoft.com" and .mismatched
+     )
+   )
+ )
  
  // Microsoft logo
  and (
