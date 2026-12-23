@@ -1,18 +1,12 @@
-name: "Fake warning banner using confusable characters"
-description: "Detects messages containing fake security banners that use visually similar characters to impersonate legitimate sender verification text, potentially to bypass security controls and deceive recipients."
+name: "Body: Fake sender verification or security-check banner"
+description: "Detects a sender-written banner in the current message claiming the sender was verified against a safe senders list or that the message passed all security checks. Legitimate mail asks to be added to safe senders; it never states a gateway verdict. Visually similar characters are normalised before matching."
 type: "rule"
 severity: "medium"
 source: |
   type.inbound
-  and (
-    regex.contains(strings.replace_confusables(body.current_thread.text),
-                   'This sender has been verified fro(?:m|rn) safe senders list'
-    )
-    or any(body.current_thread.banners,
-           regex.contains(strings.replace_confusables(.text),
-                          'This sender has been verified fro(?:m|rn) safe senders list'
-           )
-    )
+  // a sender-written verification banner... a gateway verdict is never the sender's to write
+  and regex.contains(strings.replace_confusables(body.current_thread.text),
+                     'This (?:sender|email|message) (?:has been|was) verified (?:fro(?:m|rn)|by) [^\n]{0,60}safe[- ]senders?\b|This email has passed all security checks'
   )
 attack_types:
   - "BEC/Fraud"
