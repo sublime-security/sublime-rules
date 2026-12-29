@@ -1115,3 +1115,22 @@ rule pdf_blue_view_doc {
 		and $rect
 		and $title
 }
+
+rule PDF_scamlan_loans {
+	meta:
+		author      = "kyle eaton"
+		date        = "2026-12-29"
+		description = "PDF matching loan solicitation documents"
+		feed_tier = "core"
+	strings:
+		$img1 = { FF DA 00 0C 03 01 00 02 11 03 11 00 3F 00 F7 58 FA 52 D2 46 38 A7 E2 80 19 9C 52 83 48 45 33 38 }
+		$img2 = { FF DA 00 0C 03 01 00 02 11 03 11 00 3F 00 F7 FA 28 A2 80 13 BD 18 A3 BD 63 6A 9A FD 8E 93 75 65 6B }
+		$img3 = { FF DA 00 0C 03 01 00 02 11 03 11 00 3F 00 F7 FA 28 A2 80 0A 28 A2 80 0A 28 A2 80 0A 2A 09 25 8E }
+		$img4 = { FF DA 00 0C 03 01 00 02 11 03 11 00 3F 00 E5 F4 9D 0F 46 F0 EF 82 34 1F 10 4F A4 5A EA 3A 8D E3 }
+		$img5 = { FF DA 00 0C 03 01 00 02 11 03 11 00 3F 00 C2 D2 85 BF 85 BE 1D F8 73 59 D2 A0 B2 3A 9D CB 4B 24 }
+		$img6 = { FF DA 00 0C 03 01 00 02 11 03 11 00 3F 00 F7 FA 28 A2 80 0A 28 A2 80 0A 28 A6 86 04 64 10 47 AD }
+	condition:
+		uint32be(0) == 0x25504446
+		and any of ($img*)
+}
+
