@@ -1,5 +1,5 @@
 name: "Link: PDF and financial display text to free file host"
-description: "Detects messages containing a single link with PDF-named display text containing financial phrases that redirects to a free file hosting service, sent without previous message threads."
+description: "Detects messages containing a single link with PDF-named display text containing financial phrases or a scanner-style filename that redirects to a free file hosting service, sent without previous message threads."
 type: "rule"
 severity: "high"
 source: |
@@ -37,7 +37,7 @@ source: |
             or .href_url.domain.root_domain in $url_shorteners
             or .href_url.domain.root_domain == "dynamics.com"
           )
-          // the display text is financial related (remittance, invoice, etc)
+          // the display text is a lure filename... financial, the subject, or scanner-style
           and (
             strings.icontains(.display_text, 'payment')
             or regex.icontains(.display_text, 'pay\b')
@@ -54,6 +54,9 @@ source: |
   
             // the display text is the subject
             or (.display_text =~ subject.base and length(.display_text) > 0)
+
+            // scanner-style filename... a short word and a long run of digits (scan20260101123456.pdf)
+            or regex.imatch(.display_text, '[a-z]{0,8}\d{8,}\.pdf')
           )
   
           // negate links which make use of google icons inside of a bounding box
