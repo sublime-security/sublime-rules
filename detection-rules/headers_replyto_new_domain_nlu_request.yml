@@ -1,7 +1,8 @@
 name: "Suspicious newly registered reply-to domain with engaging financial or urgent language"
 description: |
-  Detects messages from a mismatched newly registered Reply-to domain that contain a financial or urgent request, or a request and 
-  an NLU tag with medium to high confidence, from an untrusted sender. This technique is typically observed in Vendor impersonation.
+  Detects financial or urgent requests from an untrusted sender where a newly registered reply-to domain differs from the
+  sender, or the newly registered sender domain is on a suspicious TLD or is the name of a quoted correspondent's domain on
+  another TLD, registered around a quoted message in the thread. Typical of vendor impersonation and thread hijacking.
 type: "rule"
 severity: "medium"
 source: |
@@ -25,7 +26,32 @@ source: |
     )
     or (
       network.whois(sender.email.domain).days_old < 30
-      and sender.email.domain.tld in $suspicious_tlds
+      and (
+        sender.email.domain.tld in $suspicious_tlds
+        // someone in the quoted thread is on the sender's domain name with a different tld...
+        or (
+          any(body.previous_threads,
+              (
+                .sender.email.domain.sld == sender.email.domain.sld
+                and .sender.email.domain.root_domain != sender.email.domain.root_domain
+              )
+              or any(.recipients.to,
+                     .email.domain.sld == sender.email.domain.sld
+                     and .email.domain.root_domain != sender.email.domain.root_domain
+              )
+              or any(.recipients.cc,
+                     .email.domain.sld == sender.email.domain.sld
+                     and .email.domain.root_domain != sender.email.domain.root_domain
+              )
+          )
+          // ...and registered a day before to three days after a quoted message from someone else... a migrating firm buys its new domain long before
+          and any(body.previous_threads,
+                  .sender.email.domain.root_domain != sender.email.domain.root_domain
+                  and .date - network.whois(sender.email.domain).created_at < 24h
+                  and network.whois(sender.email.domain).created_at - .date < 72h
+          )
+        )
+      )
     )
   )
   // request is being made
@@ -62,13 +88,13 @@ source: |
 attack_types:
   - "BEC/Fraud"
 tactics_and_techniques:
+  - "Lookalike domain"
   - "Social engineering"
 detection_methods:
   - "Content analysis"
   - "Header analysis"
   - "Natural Language Understanding"
   - "Sender analysis"
-  - "URL analysis"
   - "Whois"
 feed_tier: core
 id: "db4d9bb3-0eca-5525-9a99-7c1c773b580f"
