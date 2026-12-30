@@ -1,0 +1,41 @@
+name: "Attachment: Windows HeadlessChrome PDF re-saved with pdf-lib"
+description: "Detects PDF attachments rendered by HeadlessChrome on Windows with a blank title and then re-saved through pdf-lib, which overwrites the original Skia/PDF producer, where the PDF links out to a web URL."
+type: "rule"
+severity: "medium"
+source: |
+  type.inbound
+  //
+  // This rule makes use of a beta feature and is subject to change without notice
+  // using the beta feature in custom rules is not suggested until it has been formally released
+  //
+  and any(filter(attachments, .file_extension == "pdf"),
+          // windows headlesschrome render re-saved through pdf-lib... overwriting the skia/pdf producer
+          strings.istarts_with(beta.parse_exif(.).producer, "pdf-lib")
+          and strings.icontains(beta.parse_exif(.).creator, "HeadlessChrome")
+          // linux pdf-lib renders are legit invoicing (accountable.eu, caliinspect)
+          and strings.icontains(beta.parse_exif(.).creator, "Windows")
+          and beta.parse_exif(.).title == "about:blank"
+          // the pdf links out... puerto rico sumac court notices share the render but only carry mailto and bare-domain text
+          // pdf-lib writes its own repo url into every file
+          and any(file.explode(.),
+                  any(.scan.url.urls,
+                      strings.istarts_with(.url, "http")
+                      and .url != "https://github.com/Hopding/pdf-lib"
+                  )
+          )
+  )
+tags:
+  - "Attack surface reduction"
+attack_types:
+  - "Credential Phishing"
+tactics_and_techniques:
+  - "Evasion"
+  - "PDF"
+detection_methods:
+  - "File analysis"
+  - "Exif analysis"
+  - "URL analysis"
+related_detections:
+  - "attachment_pdf_skia_headless.yml"
+feed_tier: core
+id: "b4a16086-9d0b-56c3-8aa0-60f747d8f65c"
